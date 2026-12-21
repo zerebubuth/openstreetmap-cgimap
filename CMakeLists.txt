@@ -37,6 +37,7 @@ endif()
 ###############
 # build options
 ###############
+option(ENABLE_EXPERIMENTAL "Enable experimental features" OFF)
 option(ENABLE_BROTLI "Enable Brotli library" ON)
 option(ENABLE_FMT_HEADER "Enable FMT header only mode" ON)
 option(USE_BUNDLED_CATCH2 "Use Catch2 library included in contrib/, use system library otherwise" ON)
@@ -68,11 +69,17 @@ add_library(cgimap_common_compiler_options INTERFACE)
 
 target_compile_features(cgimap_common_compiler_options INTERFACE cxx_std_20)
 
-target_compile_definitions(cgimap_common_compiler_options INTERFACE CMAKE=1
+target_compile_definitions(cgimap_common_compiler_options INTERFACE 
+                           CMAKE=1
                            BOOST_BIND_GLOBAL_PLACEHOLDERS
                            CGIMAP_COPYRIGHT_MESSAGE="${CGIMAP_COPYRIGHT_MESSAGE}"
                            CGIMAP_ATTRIBUTION_MESSAGE="${CGIMAP_ATTRIBUTION_MESSAGE}"
                            CGIMAP_LICENSE_MESSAGE="${CGIMAP_LICENSE_MESSAGE}")
+if(ENABLE_EXPERIMENTAL)
+    target_compile_definitions(cgimap_common_compiler_options INTERFACE 
+        ENABLE_API07=1
+        ENABLE_EXPERIMENTAL=1)
+endif()
 
 target_add_autotools_compatibility_definitions(cgimap_common_compiler_options)
 

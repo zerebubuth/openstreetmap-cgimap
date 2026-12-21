@@ -65,6 +65,9 @@ target_sources(cgimap_core PRIVATE
     api06/way_version_handler.cpp
     api06/changeset_upload/osmchange_handler.cpp
     api06/changeset_upload/osmchange_tracking.cpp
+
+    $<$<BOOL:${ENABLE_EXPERIMENTAL}>:api07/map_handler.cpp>
+
     json_formatter.cpp
     json_writer.cpp
 )
