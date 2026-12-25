@@ -37,21 +37,12 @@ public:
 
 private:
   std::unique_ptr<router> get_default_router();
-  std::unique_ptr<router> get_experimental_router();
 
   // common prefix of all routes
   const std::string_view common_prefix;
 
   // object which actually does the routing.
   const std::unique_ptr<router> r;
-
-#ifdef ENABLE_API07
-  // common prefix of API 0.7 routes.
-  const std::string experimental_prefix;
-
-  // and an API 0.7 router object
-  const std::unique_ptr<router> r_experimental;
-#endif /* ENABLE_API07 */
 };
 
 #endif /* ROUTES_HPP */

@@ -50,13 +50,3 @@ bool bbox::valid() const {
          (minlon <= maxlon) && (minlat <= maxlat);
 }
 
-
-#ifdef ENABLE_EXPERIMENTAL
-
-void bbox::clip_to_world() {
-  minlon = std::max(minlon, -180.0);
-  minlat = std::max(minlat, -90.0);
-  maxlon = std::min(maxlon, 180.0);
-  maxlat = std::min(maxlat, 90.0);
-}
-#endif

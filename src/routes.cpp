@@ -43,11 +43,6 @@
 #include "cgimap/api06/way_relations_handler.hpp"
 #include "cgimap/api06/relation_relations_handler.hpp"
 
-#ifdef ENABLE_API07
-/*** API 0.7 ***/
-#include "cgimap/api07/map_handler.hpp"
-#endif /* ENABLE_API07 */
-
 #include "cgimap/router.hpp"
 #include "cgimap/request_helpers.hpp"
 #include "cgimap/http.hpp"
@@ -213,11 +208,6 @@ private:
 routes::routes()
     : common_prefix("/api/0.6/"),
       r(get_default_router())
-#ifdef ENABLE_API07
-      ,
-      experimental_prefix("/api/0.7/"),
-      r_experimental(get_experimental_router())
-#endif /* ENABLE_API07 */
 {
 }
 
@@ -261,21 +251,6 @@ std::unique_ptr<router> routes::get_default_router()
 
   return r;
 }
-
-#ifdef ENABLE_API07
-std::unique_ptr<router> routes::get_experimental_router()
-{
-  auto r = std::make_unique<router>();
-  using match::root;
-  using match::osm_id;
-
-  using namespace api07;
-  r->GET<map_handler>(root / "map")
-    .GET<map_handler>(root / "map" / "tile" / osm_id);
-
-  return r;
-}
-#endif /* ENABLE_API07 */
 
 routes::~routes() = default;
 
@@ -329,12 +304,6 @@ std::unique_ptr<handler> routes::operator()(request &req) const {
   // check the prefix
   if (path.starts_with(common_prefix)) {
     hptr = route_resource(req, std::string(path, common_prefix.size()), r.get());
-
-#ifdef ENABLE_API07
-  } else if (path.starts_with(experimental_prefix)) {
-    hptr = route_resource(req, std::string(path, experimental_prefix.size()),
-                          r_experimental.get());
-#endif /* ENABLE_API07 */
   }
 
   if (!hptr) {
