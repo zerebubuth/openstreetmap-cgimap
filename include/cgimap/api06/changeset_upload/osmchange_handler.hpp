@@ -40,7 +40,7 @@ public:
 
   void start_document() override;
 
-  void end_document() override;
+  void end_document(bool osmchange_changeset_close = false) override;
 
   void process_node(const Node &node, operation op, bool if_unused) override;
 
@@ -51,6 +51,8 @@ public:
   changeset_upload_stats get_stats() const;
 
   bbox_t get_bbox() const;
+
+  bool get_osmchange_changeset_close() const;
 
 private:
   enum class state {
@@ -76,6 +78,7 @@ private:
   Relation_Updater& relation_updater;
 
   osm_changeset_id_t changeset;
+  bool m_osmchange_changeset_close{false};
 };
 
 } // namespace api06

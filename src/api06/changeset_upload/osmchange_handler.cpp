@@ -27,7 +27,10 @@ OSMChange_Handler::OSMChange_Handler(Node_Updater& node_updater,
 
 void OSMChange_Handler::start_document() {}
 
-void OSMChange_Handler::end_document() { finish_processing(); }
+void OSMChange_Handler::end_document(bool osmchange_changeset_close) {
+  finish_processing();
+  m_osmchange_changeset_close = osmchange_changeset_close;
+}
 
 // checks common to all objects
 void OSMChange_Handler::check_osm_object(const OSMObject &o) const {
@@ -143,6 +146,10 @@ changeset_upload_stats OSMChange_Handler::get_stats() const {
   return {node_updater.get_stats(),
           way_updater.get_stats(),
           relation_updater.get_stats()};
+}
+
+bool OSMChange_Handler::get_osmchange_changeset_close() const {
+  return m_osmchange_changeset_close;
 }
 
 bbox_t OSMChange_Handler::get_bbox() const {

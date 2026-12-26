@@ -65,6 +65,12 @@ protected:
     switch (m_context.back()) {
     case context::root:
       if (element == "osmChange") {
+        check_attributes(attrs, [&](std::string_view name, const std::string & value) {
+
+          if (name == "close" && value != "false") {
+            m_osmchange_changeset_close = true;
+          }
+        });
         m_callback.start_document();
       } else {
         throw payload_error{
@@ -195,7 +201,7 @@ protected:
       assert(element == "osmChange");
       m_context.pop_back();
       m_operation = operation::op_undefined;
-      m_callback.end_document();
+      m_callback.end_document(m_osmchange_changeset_close);
       break;
     case context::in_create:
       assert(element == "create");
@@ -395,7 +401,8 @@ private:
   std::unique_ptr<Way> m_way{};
   std::unique_ptr<Relation> m_relation{};
 
-  bool m_if_unused = false;
+  bool m_if_unused{false};
+  bool m_osmchange_changeset_close{false};
 };
 
 } // namespace api06
