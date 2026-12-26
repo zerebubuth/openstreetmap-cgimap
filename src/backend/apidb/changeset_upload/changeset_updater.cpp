@@ -214,8 +214,6 @@ void ApiDB_Changeset_Updater::api_update_changeset(const std::map<std::string, s
 
 void ApiDB_Changeset_Updater::api_close_changeset()
 {
-  lock_current_changeset(false);
-
   // Set closed_at timestamp to now() to indicate that the changeset is closed
   m.prepare("changeset_close",
 	    R"(

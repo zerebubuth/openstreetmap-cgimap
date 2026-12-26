@@ -28,7 +28,10 @@ public:
 
   void start_document() override { start_executed = true; }
 
-  void end_document() override { end_executed = true; }
+  void end_document(bool osmchange_changeset_close = false) override {
+    osmchange_changeset_close = osmchange_changeset_close;
+    end_executed = true;
+  }
 
   void process_node(const api06::Node &, operation op, bool if_unused) override {}
 
@@ -38,6 +41,7 @@ public:
 
   bool start_executed{false};
   bool end_executed{false};
+  bool osmchange_changeset_close{false};
 };
 
 class global_settings_test_class : public global_settings_default {

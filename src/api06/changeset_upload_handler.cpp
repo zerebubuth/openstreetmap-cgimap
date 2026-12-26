@@ -96,6 +96,10 @@ changeset_upload_responder::changeset_upload_responder(mime::type mt,
     }
   }
 
+  if (handler.get_osmchange_changeset_close()) {
+    changeset_updater->api_close_changeset();
+  }
+
   upd.commit();
 }
 

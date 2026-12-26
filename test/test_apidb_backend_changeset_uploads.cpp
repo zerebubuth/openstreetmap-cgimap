@@ -1999,6 +1999,10 @@ std::vector<api06::diffresult_t> process_payload(test_database &tdb, osm_changes
 
   changeset_updater->update_changeset(handler.get_stats(), handler.get_bbox());
 
+  if (handler.get_osmchange_changeset_close()) {
+    changeset_updater->api_close_changeset();
+  }
+
   upd->commit();
 
   return diffresult;
@@ -2057,7 +2061,8 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
       VALUES
         (1, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval),
         (2, 1, '2013-11-14T02:10:00Z', '2013-11-14T03:10:00Z'),
-        (4, 2, '2013-11-14T02:10:00Z', '2013-11-14T03:10:00Z');
+        (4, 2, '2013-11-14T02:10:00Z', '2013-11-14T03:10:00Z'),
+        (5, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval);
   )");
   }
 
@@ -2073,6 +2078,26 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
            </create>
         </osmChange>
       )"), http::not_found, Catch::Matchers::Message(""));
+
+  }
+
+  SECTION("Test closing changeset") {
+
+    const std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>
+        <osmChange version="0.6" generator="iD" close="true">
+           <create>
+              <node id="-5" lon="11.62" lat="16.55" version="0" changeset="5">
+                 <tag k="amenity" v="bench" />
+              </node>
+           </create>
+        </osmChange>
+      )";
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 5 AND closed_at > now() at time zone 'utc'") == 1);
+
+    REQUIRE_NOTHROW(process_payload(tdb, 5, 1, payload));
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 5 AND closed_at > now() at time zone 'utc'") == 0);
 
   }
 
@@ -2691,10 +2716,10 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
     REQUIRE(req.response_status() == 200);
   }
 
-  SECTION("Compressed upload deflate")
+  SECTION("Compressed upload deflate, with auto closing of changeset")
   {
     std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>
-        <osmChange version="0.6" generator="iD">
+        <osmChange version="0.6" generator="iD" close="true">
         <create>
           <node id="-5" lon="11" lat="46" version="0" changeset="1">
              <tag k="highway" v="bus_stop" />
@@ -2718,6 +2743,8 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
     CAPTURE(req.body().str());
 
     REQUIRE(req.response_status() == 200);
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 1 AND closed_at <= now() at time zone 'utc'") == 1);
   }
 
 }
