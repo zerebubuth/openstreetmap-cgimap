@@ -25,7 +25,7 @@ public:
 
   virtual void start_document() = 0;
 
-  virtual void end_document() = 0;
+  virtual void end_document(bool osmchange_changeset_close = false) = 0;
 
   virtual void process_node(const Node &, operation op, bool if_unused) = 0;
 
