@@ -2761,7 +2761,8 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
           "osmChange": [
             {
               "type": "node",
-              "action": "create",
+              "visible": true,
+              "version": 0,
               "id": -1,
               "lat": 42,
               "lon": 13,
@@ -2769,7 +2770,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
             },
             {
               "type": "node",
-              "action": "modify",
+              "visible": true,
               "id": -1,
               "version": 1,
               "lat": 42.7957187,

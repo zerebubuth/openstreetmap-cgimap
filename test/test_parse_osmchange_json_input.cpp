@@ -20,8 +20,9 @@
 #include <sstream>
 #include <stdexcept>
 
-#define CATCH_CONFIG_MAIN
-#include <catch2/catch.hpp>
+#include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
+#include <catch2/matchers/catch_matchers_exception.hpp>
 
 class Test_Parser_Callback : public api06::Parser_Callback {
 
@@ -130,56 +131,20 @@ TEST_CASE("Invalid JSON", "[osmchange][json]") {
   auto i = GENERATE(R"({})", R"(bla)");
   REQUIRE_THROWS_AS(process_testmsg(i), http::bad_request);
 }
-/*
 
-TEST_CASE("XML without any changes", "[osmchange][json]") {
-  REQUIRE_NOTHROW(process_testmsg(R"(<osmChange/>)"));
-}
-
-TEST_CASE("Invalid XML: osmchange end only", "[osmchange][json]") {
-  REQUIRE_THROWS_AS(process_testmsg(R"(</osmChange>)"), http::bad_request);
-}
-
-TEST_CASE("Misspelled osmchange xml", "[osmchange][json]") {
-  REQUIRE_THROWS_AS(process_testmsg(R"(<osmChange2/>)"), http::bad_request);
-}
-
-TEST_CASE("osmchange: Unknown action", "[osmchange][json]") {
-  REQUIRE_THROWS_MATCHES(process_testmsg(R"(<osmChange><dummy/></osmChange>)"), http::bad_request,
-    Catch::Message("Unknown action dummy, choices are create, modify, delete at line 1, column 18"));
-}
-
-TEST_CASE("osmchange: Empty create action", "[osmchange][json]") {
-  REQUIRE_NOTHROW(process_testmsg(R"(<osmChange><create/></osmChange>)"));
-}
-
-TEST_CASE("osmchange: Empty modify action", "[osmchange][json]") {
-  REQUIRE_NOTHROW(process_testmsg(R"(<osmChange><modify/></osmChange>)"));
-}
-
-TEST_CASE("osmchange: Empty delete action", "[osmchange][json]") {
-  REQUIRE_NOTHROW(process_testmsg(R"(<osmChange><delete/></osmChange>)"));
-}
-
-TEST_CASE("osmchange: create invalid object", "[osmchange][json]") {
-  REQUIRE_THROWS_MATCHES(process_testmsg(R"(<osmChange><create><bla/></create></osmChange>)"), http::bad_request,
-    Catch::Message("Unknown element bla, expecting node, way or relation at line 1, column 24"));
-}
-
-*/
 
 // NODE TESTS
 
 TEST_CASE("Create empty node without details", "[osmchange][node][json]") {
-  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "action": "create"}]})"), http::bad_request);
+  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "version": 1}]})"), http::bad_request);
 }
 
 TEST_CASE("Create node, details except changeset info missing", "[osmchange][node][json]") {
-  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "action": "create", changeset: 1}]})"), http::bad_request);
+  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "version": 1, changeset: 1}]})"), http::bad_request);
 }
 
 TEST_CASE("Create node, lat lon missing", "[osmchange][node][json]") {
-  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "action": "create", changeset: 12, id: -1}]})"), http::bad_request);
+  REQUIRE_THROWS_AS(process_testmsg(R"({"osmChange": [{ "type": "node", "version": 1, changeset: 12, id: -1}]})"), http::bad_request);
 }
 
 /*
@@ -597,7 +562,7 @@ TEST_CASE("Very large JSON message", "[osmchange][node][json]") {
       {
         "version": "0.6",
         "generator": "demo",
-        "osmChange": [  
+        "osmChange": [
      )";
 
   Test_Parser_Callback cb{};
@@ -624,8 +589,9 @@ TEST_CASE("Very large JSON message", "[osmchange][node][json]") {
       s << fmt::format(R"(
           {{
             "type": "node",
-            "action": "{}",
+            "version": 0,
             "id": {},
+            "visible": true,
             "lat": 1,
             "lon": 2,
             "changeset": 123,
@@ -633,7 +599,7 @@ TEST_CASE("Very large JSON message", "[osmchange][node][json]") {
               "some key": "some value"
             }}
           }}
-         )", "create", -i);
+         )", -i);
 
       break;
 
@@ -647,7 +613,7 @@ TEST_CASE("Very large JSON message", "[osmchange][node][json]") {
       s << fmt::format(R"(
           {{
             "type": "node",
-            "action": "{}",
+            "visible": true,
             "id": {},
             "lat": 1,
             "lon": 2,
@@ -657,25 +623,25 @@ TEST_CASE("Very large JSON message", "[osmchange][node][json]") {
               "some key": "some value"
             }}
           }}
-         )", "modify", -i);
+         )", -i);
       break;
 
     case 2:
       node.set_version(1);
-      cb.nodes.emplace_back(node, operation::op_delete, false);
+      cb.nodes.emplace_back(node, operation::op_delete, true);
 
       s << fmt::format(R"(
           {{
             "type": "node",
-            "action": "{}",
             "id": {},
             "version": 1,
+            "visible": false,
             "changeset": 123,
             "tags": {{
               "some key": "some value"
             }}
           }}
-         )", "delete", -i);
+         )", -i);
 
       break;
 
@@ -778,7 +744,8 @@ TEST_CASE("Create node", "[osmchange][node][json]") {
         "osmChange": [
           {
             "type": "node",
-            "action": "create",
+            "version": 0,
+            "visible": true,
             "id": -1,
             "lat": 42.7957187,
             "lon": 13.5690032,
@@ -813,7 +780,8 @@ TEST_CASE("Create way", "[osmchange][way][json]") {
         "osmChange": [
           {
             "type": "way",
-            "action": "create",
+            "version": 0,
+            "visible": true,
             "id": -1,
             "changeset": 124176968,
             "nodes": [1,2,3,4],
@@ -847,7 +815,8 @@ TEST_CASE("Create relation", "[osmchange][relation][json]") {
         "osmChange": [
           {
             "type": "relation",
-            "action": "create",
+            "version": 0,
+            "visible": true,
             "id": -1,
             "changeset": 124176968,
             "members": [

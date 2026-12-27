@@ -117,6 +117,12 @@ public:
     m_relation_member.emplace_back(member);
   }
 
+  void add_members(std::vector<RelationMember>&& members) {
+    for (auto member : members) {
+      add_member(member);
+    }
+  }
+
   [[nodiscard]] const std::vector<RelationMember> &members() const {
     return m_relation_member;
   }

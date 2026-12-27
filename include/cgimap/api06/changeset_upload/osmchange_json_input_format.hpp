@@ -59,12 +59,12 @@ class OSMChangeJSONParserFormat {
     return Object{
           std::tuple{
             Member{"type", Value<std::string>{}},
-            Member{"action", Value<std::string>{}},
-            Member{"if-unused", Value<bool>{}, Optional, false},
+            Member{"visible", Value<bool>{}},
+            Member{"if-unused", Value<bool>{}, Optional},
             Member{"id", Value<int64_t>{}},
             Member{"lat", Value<double>{}, Optional},
             Member{"lon", Value<double>{}, Optional},
-            Member{"version", Value<int64_t>{}, Optional},
+            Member{"version", Value<int64_t>{}},                   // version is now mandatory in JSON format
             Member{"changeset", Value<int64_t>{}},
             Member{"tags", SMap{Value<std::string>{}}, Optional},
             Member{"nodes", SArray{Value<int64_t>{}}, Optional},
@@ -83,6 +83,7 @@ class OSMChangeJSONParserFormat {
         std::tuple{
           Member{"version", Value<std::string>{check_version_callback}},
           Member{"generator", Value<std::string>{}, Optional},
+          Member{"close-changeset", Value<bool>{}, Optional},
           Member{"osmChange",  Array{getElementsParser(element_parser_callback)}}
         },ObjectOptions{Reaction::Ignore}}};
   }
@@ -160,23 +161,25 @@ private:
   void process_action(ElementsParser &parser) {
 
     using enum operation;
-    const std::string& action = parser.get<1>();
+    const bool visible = parser.get<1>();
+    const int64_t version = parser.get<6>();
 
-    if (action == "create") {
+    if (version == 0) {
+      if (!visible) {
+        throw payload_error{fmt::format("Newly created elements must be visible")};
+      }
       m_operation = op_create;
-    } else if (action == "modify") {
-      m_operation = op_modify;
-    } else if (action == "delete") {
-      m_operation = op_delete;
+    } else if (version >= 1) {
+      m_operation = visible ? op_modify : op_delete;
     } else {
-      throw payload_error{fmt::format("Unknown action {}, choices are create, modify, delete", action)};
+      throw payload_error{fmt::format("Version must be a non-negative number")};
     }
   }
 
   void process_if_unused(ElementsParser &parser) {
 
     if (m_operation == operation::op_delete) {
-      m_if_unused = false;
+      m_if_unused = true;
       if (parser.parser<2>().isSet()) {
         m_if_unused = parser.get<2>();
       }
@@ -184,7 +187,7 @@ private:
     else {
       m_if_unused = false;
       if (parser.parser<2>().isSet()) {
-        throw payload_error{fmt::format("if-unused attribute is not allowed for {} action", parser.get<1>())};
+        throw payload_error{fmt::format("if-unused attribute is only allowed when deleting elements")};
       }
     }
   }
@@ -335,43 +338,16 @@ private:
     object.set_id(parser.get<3>());
 
     // version
-    if (parser.parser<6>().isSet()) {
-      object.set_version(parser.get<6>());
-    }
+    object.set_version(parser.get<6>());
 
     // changeset
-    if (parser.parser<7>().isSet()) {
-      object.set_changeset(parser.get<7>());
-    }
-
-    // TODO: not needed, handled by sjparser
-    if (!object.has_id()) {
-     	throw payload_error{ "Mandatory field id missing in object" };
-    }
-
-    if (!object.has_changeset()) {
-      throw payload_error{fmt::format("Changeset id is missing for {}", object.to_string()) };
-    }
-
-    if (m_operation == operation::op_create) {
-      // we always override version number for create operations (they are not
-      // mandatory)
-      object.set_version(0u);
-    } else if (m_operation == operation::op_delete ||
-               m_operation == operation::op_modify) {
-      // objects for other operations must have a positive version number
-      if (!object.has_version()) {
-        throw payload_error{fmt::format("Version is required when updating {}", object.to_string()) };
-      }
-      if (object.version() < 1) {
-        throw payload_error{ fmt::format("Invalid version number {} in {}", object.version(), object.to_string()) };
-      }
-    }
+    object.set_changeset(parser.get<7>());
   }
 
   operation m_operation = operation::op_undefined;
   Parser_Callback& m_callback;
   bool m_if_unused = false;
+  bool m_changeset_close = false;
   int element_count = 0;
 };
 

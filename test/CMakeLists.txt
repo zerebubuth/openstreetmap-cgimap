@@ -167,7 +167,7 @@ if(BUILD_TESTING)
         cgimap_common_compiler_options
         cgimap_core
         Boost::program_options
-        catch2)
+        Catch2::Catch2WithMain)
 
     add_test(NAME test_parse_osmchange_json_input
         COMMAND test_parse_osmchange_json_input)
