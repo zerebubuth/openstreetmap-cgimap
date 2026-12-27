@@ -2,10 +2,29 @@ Request-Method: GET
 Request-URI: /api/0.6/changeset/1/download.json
 Date: 2017-02-20T15:22:00Z
 ---
-Cache-Control: no-cache
-Content-Length: 78
-Content-Type: text/plain
-Error: Acceptable formats for /api/0.6/changeset/1/download.json are: application/xml
-Status: 406 Not Acceptable
+Cache-Control: private, max-age=0, must-revalidate
+Content-Encoding: identity
+Content-Type: application/json; charset=utf-8
+Status: 200 OK
 ---
-Acceptable formats for /api/0.6/changeset/1/download.json are: application/xml
+{
+  "version": "0.6",
+  "generator": "***",
+  "copyright": "***",
+  "attribution": "***",
+  "license": "***",
+  "osmChange": [
+    {
+      "type": "node",
+      "id": 1,
+      "lat": 0.0000000,
+      "lon": 0.0000000,
+      "timestamp": "2015-08-09T10:33:13Z",
+      "version": 1,
+      "changeset": 1,
+      "user": "FakeUser1",
+      "uid": 1,
+      "visible": true
+    }
+  ]
+}

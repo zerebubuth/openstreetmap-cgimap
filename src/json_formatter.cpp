@@ -37,9 +37,16 @@ void json_formatter::start_document(
 
   writer->property("version",     output_formatter::API_VERSION);
   writer->property("generator",   generator);
+
+  m_osmchange = root_name == "osmChange";
   writer->property("copyright",   output_formatter::COPYRIGHT);
   writer->property("attribution", output_formatter::ATTRIBUTION);
   writer->property("license",     output_formatter::LICENSE);
+
+  if (m_osmchange) {
+    writer->object_key("osmChange");
+    writer->start_array();
+  }
 }
 
 void json_formatter::write_bounds(const bbox &bounds) {
@@ -86,6 +93,8 @@ void json_formatter::end_changeset(bool multi_selection) {
 
 
 void json_formatter::end_document() {
+  if (m_osmchange)
+    writer->end_array();
   writer->end_object();
 }
 
@@ -113,11 +122,10 @@ void json_formatter::write_common(const element_info &elem) {
     writer->property("user", *elem.display_name);
     writer->property("uid",  *elem.uid);
   }
-  // At this itme, only the map call is really supported for JSON output,
-  // where all elements are expected to be visible.
-  if (!elem.visible) {
+  if (m_osmchange)
     writer->property("visible", elem.visible);
-  }
+  else if (!elem.visible)
+    writer->property("visible", elem.visible);
 }
 
 void json_formatter::write_node(const element_info &elem, double lon,
