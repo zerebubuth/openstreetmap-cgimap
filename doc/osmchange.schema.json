@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/zerebubuth/openstreetmap-cgimap/doc/osmchange.schema.json",
+  "title": "OSMChange JSON upload format",
+  "description": "JSON representation accepted by the cgimap changeset upload endpoint.",
+  "type": "object",
+  "required": ["version", "osmChange"],
+  "properties": {
+    "version": {
+      "const": "0.6"
+    },
+    "generator": {
+      "type": "string"
+    },
+    "close-changeset": {
+      "type": "boolean"
+    },
+    "osmChange": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/node"
+          },
+          {
+            "$ref": "#/$defs/way"
+          },
+          {
+            "$ref": "#/$defs/relation"
+          }
+        ]
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "signedId": {
+      "type": "integer",
+      "minimum": -9223372036854775808,
+      "maximum": 9223372036854775807,
+      "not": {
+        "const": 0
+      }
+    },
+    "positiveChangesetId": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9223372036854775807
+    },
+    "elementVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4294967295
+    },
+    "tags": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 255
+      }
+    },
+    "baseElement": {
+      "type": "object",
+      "required": ["type", "visible", "id", "version", "changeset"],
+      "properties": {
+        "type": {
+          "type": "string"
+        },
+        "visible": {
+          "type": "boolean"
+        },
+        "if-unused": {
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/signedId"
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "version": {
+          "$ref": "#/$defs/elementVersion"
+        },
+        "changeset": {
+          "$ref": "#/$defs/positiveChangesetId"
+        },
+        "tags": {
+          "$ref": "#/$defs/tags"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "visible": {
+                "const": true
+              }
+            },
+            "required": ["visible"]
+          },
+          "then": {
+            "properties": {
+              "if-unused": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 0
+              }
+            },
+            "required": ["version"]
+          },
+          "then": {
+            "properties": {
+              "visible": {
+                "const": true
+              },
+              "id": {
+                "type": "integer",
+                "maximum": -1,
+                "not": {
+                  "const": 0
+                }
+              },
+              "if-unused": false
+            }
+          }
+        }
+      ]
+    },
+    "node": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseElement"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "node"
+            },
+            "nodes": false,
+            "members": false
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "version": {
+                "const": 0
+              }
+            },
+            "required": ["version"]
+          },
+          "then": {
+            "required": ["lat", "lon"]
+          }
+        }
+      ]
+    },
+    "way": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseElement"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "way"
+            },
+            "lat": false,
+            "lon": false,
+            "members": false,
+            "nodes": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/signedId"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "visible": {
+                "const": true
+              }
+            },
+            "required": ["visible"]
+          },
+          "then": {
+            "required": ["nodes"]
+          }
+        }
+      ]
+    },
+    "relationMember": {
+      "type": "object",
+      "required": ["type", "ref"],
+      "properties": {
+        "type": {
+          "enum": ["Node", "Way", "Relation"]
+        },
+        "ref": {
+          "$ref": "#/$defs/signedId"
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 255
+        }
+      },
+      "additionalProperties": false
+    },
+    "relation": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseElement"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "relation"
+            },
+            "lat": false,
+            "lon": false,
+            "nodes": false,
+            "members": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/relationMember"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "visible": {
+                "const": true
+              }
+            },
+            "required": ["visible"]
+          },
+          "then": {
+            "required": ["members"]
+          }
+        }
+      ]
+    }
+  }
+}
