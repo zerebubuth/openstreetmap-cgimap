@@ -75,15 +75,17 @@ class OSMChangeJSONParserFormat {
   }
 
   template <typename ElementParserCallback = std::nullptr_t,
-            typename CheckVersionCallback = std::nullptr_t>
+            typename CheckVersionCallback = std::nullptr_t,
+            typename CloseChangesetCallback = std::nullptr_t>
   static auto getMainParser(CheckVersionCallback check_version_callback = nullptr,
+                            CloseChangesetCallback close_changeset_callback = nullptr,
                             ElementParserCallback element_parser_callback = nullptr) {
     return Parser{
        Object{
         std::tuple{
           Member{"version", Value<std::string>{check_version_callback}},
           Member{"generator", Value<std::string>{}, Optional},
-          Member{"close-changeset", Value<bool>{}, Optional},
+          Member{"close-changeset", Value<bool>{close_changeset_callback}, Optional},
           Member{"osmChange",  Array{getElementsParser(element_parser_callback)}}
         },ObjectOptions{Reaction::Ignore}}};
   }
@@ -106,6 +108,7 @@ public:
   void process_message(const std::string &data) {
 
     try {
+      m_changeset_close = false;
       m_callback.start_document();
       _parser.parse(data);
       _parser.finish();
@@ -118,7 +121,7 @@ public:
         throw payload_error("osmChange array is empty");
       }
 
-      m_callback.end_document();
+      m_callback.end_document(m_changeset_close);
     } catch (const std::exception& e) {
       throw http::bad_request(e.what());    // rethrow JSON parser error as HTTP 400 Bad request
     }
@@ -131,7 +134,13 @@ private:
 
   MainParser _parser{api06::OSMChangeJSONParserFormat::getMainParser(
                     std::bind_front(&api06::OSMChangeJSONParser::check_version_callback, this),
+                    std::bind_front(&api06::OSMChangeJSONParser::close_changeset_callback, this),
                     std::bind_front(&api06::OSMChangeJSONParser::process_element, this))};
+
+  bool close_changeset_callback(const bool &close_changeset) {
+    m_changeset_close = close_changeset;
+    return true;
+  }
 
   bool check_version_callback(const std::string& version) const {
 

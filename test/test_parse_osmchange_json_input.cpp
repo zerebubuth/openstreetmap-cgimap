@@ -27,8 +27,9 @@ public:
 
   void start_document() override { start_executed = true; }
 
-  void end_document() override {
+  void end_document(bool osmchange_changeset_close) override {
     end_executed = true;
+    changeset_close = osmchange_changeset_close;
     REQUIRE(nodes.empty());
     REQUIRE(ways.empty());
     REQUIRE(relations.empty());
@@ -78,6 +79,7 @@ public:
 
   bool start_executed{ false };
   bool end_executed{ false };
+  bool changeset_close{false};
 
   using node_tuple = std::tuple<api06::Node, operation, bool>;
   using way_tuple = std::tuple<api06::Way, operation, bool>;
@@ -136,6 +138,51 @@ TEST_CASE("Invalid JSON", "[osmchange][json]") {
   )",
                     R"(bla)");
   REQUIRE_THROWS_AS(process_testmsg(i), http::bad_request);
+}
+
+TEST_CASE("Close changeset", "[osmchange][json]") {
+  Test_Parser_Callback cb{};
+  process_testmsg(
+      R"(
+      {
+        "version": "0.6",
+        "close-changeset": true,
+        "osmChange": [
+          {
+            "type": "node",
+            "visible": true,
+            "changeset": 858,
+            "id": -1,
+            "lat": 1,
+            "lon": 2,
+            "version": 0
+          }
+        ]
+      })",
+      cb);
+  REQUIRE(cb.changeset_close);
+}
+
+TEST_CASE("Don't close changeset by default", "[osmchange][json]") {
+  Test_Parser_Callback cb{};
+  process_testmsg(
+      R"(
+      {
+        "version": "0.6",
+        "osmChange": [
+          {
+            "type": "node",
+            "visible": true,
+            "changeset": 858,
+            "id": -1,
+            "lat": 1,
+            "lon": 2,
+            "version": 0
+          }
+        ]
+      })",
+      cb);
+  REQUIRE_FALSE(cb.changeset_close);
 }
 
 TEST_CASE("Unsupported JSON API version", "[osmchange][json]") {

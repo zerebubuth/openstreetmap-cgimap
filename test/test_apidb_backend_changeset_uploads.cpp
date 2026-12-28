@@ -32,6 +32,7 @@
 #include "cgimap/request_context.hpp"
 #include "cgimap/api06/changeset_upload/osmchange_handler.hpp"
 #include "cgimap/api06/changeset_upload/osmchange_xml_input_format.hpp"
+#include "cgimap/api06/changeset_upload/osmchange_json_input_format.hpp"
 #include "cgimap/api06/changeset_upload/osmchange_tracking.hpp"
 
 #include "test_formatter.hpp"
@@ -1996,9 +1997,14 @@ std::vector<api06::diffresult_t> process_payload(test_database &tdb, osm_changes
 
   api06::OSMChange_Handler handler(*node_updater, *way_updater, *relation_updater, changeset);
 
-  api06::OSMChangeXMLParser parser(handler);
-
-  parser.process_message(payload);
+  auto first = payload.find_first_not_of(" \t\r\n");
+  if (first != std::string::npos && payload.at(first) == '{') {
+    api06::OSMChangeJSONParser parser(handler);
+    parser.process_message(payload);
+  } else {
+    api06::OSMChangeXMLParser parser(handler);
+    parser.process_message(payload);
+  }
 
   auto diffresult = change_tracking.assemble_diffresult();
 
@@ -2067,7 +2073,8 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
         (1, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval),
         (2, 1, '2013-11-14T02:10:00Z', '2013-11-14T03:10:00Z'),
         (4, 2, '2013-11-14T02:10:00Z', '2013-11-14T03:10:00Z'),
-        (5, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval);
+        (5, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval),
+        (6, 1, now() at time zone 'utc', now() at time zone 'utc' + '1 hour' ::interval);
   )");
   }
 
@@ -2086,7 +2093,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
 
   }
 
-  SECTION("Test closing changeset") {
+  SECTION("Test closing changeset with XML") {
 
     const std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>
         <osmChange version="0.6" generator="iD" close_changeset="true">
@@ -2102,8 +2109,35 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
 
     REQUIRE_NOTHROW(process_payload(tdb, 5, 1, payload));
 
-    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 5 AND closed_at > now() at time zone 'utc'") == 0);
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 5 AND closed_at <= now() at time zone 'utc'") == 1);
 
+  }
+
+  SECTION("Test closing changeset with JSON") {
+
+    const std::string payload = R"(
+      {
+        "version": "0.6",
+        "generator": "iD",
+        "close-changeset": true,
+        "osmChange": [
+          {
+            "type": "node",
+            "visible": true,
+            "id": -5,
+            "lon": 11.62,
+            "lat": 16.55,
+            "version": 0,
+            "changeset": 6
+          }
+        ]
+      })";
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 6 AND closed_at > now() at time zone 'utc'") == 1);
+
+    REQUIRE_NOTHROW(process_payload(tdb, 6, 1, payload));
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 6 AND closed_at <= now() at time zone 'utc'") == 1);
   }
 
   // Test more complex examples, including XML parsing
@@ -2721,37 +2755,6 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
     REQUIRE(req.response_status() == 200);
   }
 
-  SECTION("Compressed upload deflate, with auto closing of changeset")
-  {
-    std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>
-        <osmChange version="0.6" generator="iD" close_changeset="true">
-        <create>
-          <node id="-5" lon="11" lat="46" version="0" changeset="1">
-             <tag k="highway" v="bus_stop" />
-          </node>
-       </create>
-       </osmChange>)";
-
-    // set up request headers from test case
-    req.set_header("HTTP_CONTENT_ENCODING", "deflate");
-    #if HAVE_BROTLI
-      req.set_header("HTTP_ACCEPT_ENCODING", "br");
-    #else
-      req.set_header("HTTP_ACCEPT_ENCODING", "deflate");
-    #endif
-
-    req.set_payload(get_compressed_payload(payload, zlib_output_buffer::mode::zlib));
-
-    // execute the request
-    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
-
-    CAPTURE(req.body().str());
-
-    REQUIRE(req.response_status() == 200);
-
-    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 1 AND closed_at <= now() at time zone 'utc'") == 1);
-  }
-
   SECTION("JSON upload")
   {
     std::string payload = R"(
@@ -2811,6 +2814,37 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
         version++;
       }
     }
+  }
+
+  SECTION("Compressed upload deflate, with auto closing of changeset")
+  {
+    std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>
+        <osmChange version="0.6" generator="iD" close_changeset="true">
+        <create>
+          <node id="-5" lon="11" lat="46" version="0" changeset="1">
+             <tag k="highway" v="bus_stop" />
+          </node>
+       </create>
+       </osmChange>)";
+
+    // set up request headers from test case
+    req.set_header("HTTP_CONTENT_ENCODING", "deflate");
+    #if HAVE_BROTLI
+      req.set_header("HTTP_ACCEPT_ENCODING", "br");
+    #else
+      req.set_header("HTTP_ACCEPT_ENCODING", "deflate");
+    #endif
+
+    req.set_payload(get_compressed_payload(payload, zlib_output_buffer::mode::zlib));
+
+    // execute the request
+    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
+
+    CAPTURE(req.body().str());
+
+    REQUIRE(req.response_status() == 200);
+
+    REQUIRE(tdb.run_sql("SELECT * FROM changesets WHERE id = 1 AND closed_at <= now() at time zone 'utc'") == 1);
   }
 
 }
