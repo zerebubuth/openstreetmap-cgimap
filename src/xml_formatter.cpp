@@ -160,11 +160,7 @@ void xml_formatter::write_relation(const element_info &elem,
 }
 
 void xml_formatter::write_changeset_id(osm_changeset_id_t changeset) {
-  writer->start("osm");
-  writer->start("changeset");
-  writer->attribute("id", changeset);
-  writer->end();
-  writer->end();
+  writer->text(std::to_string(changeset));
 }
 
 void xml_formatter::write_changeset(const changeset_info &elem,

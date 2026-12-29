@@ -23,6 +23,10 @@
 #include "cgimap/routes.hpp"
 #include "cgimap/process_request.hpp"
 #include "cgimap/request_context.hpp"
+#include "cgimap/json_formatter.hpp"
+#include "cgimap/json_writer.hpp"
+#include "cgimap/text_formatter.hpp"
+#include "cgimap/text_writer.hpp"
 
 #include "test_formatter.hpp"
 #include "test_database.hpp"
@@ -550,6 +554,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create", "[changeset][db
 	process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
 
 	REQUIRE(req.response_status() == 200);
+	REQUIRE(req.header().str().find("Content-Type: text/plain") != std::string::npos);
 	REQUIRE(req.body().str() == "500");   // should have received changeset id 500
 
 	auto sel = tdb.get_data_selection();
@@ -597,6 +602,29 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create", "[changeset][db
 }
 
 
+TEST_CASE("Changeset create success response format", "[changeset][create][formatter]") {
+    {
+        std::ostringstream output;
+        std::ostringstream body;
+        test_output_buffer buffer(output, body);
+        text_formatter formatter(std::make_unique<text_writer>(buffer));
+        formatter.write_changeset_id(500);
+        formatter.flush();
+        REQUIRE(body.str() == "500");
+    }
+
+    {
+        std::ostringstream output;
+        std::ostringstream body;
+        test_output_buffer buffer(output, body);
+        json_formatter formatter(std::make_unique<json_writer>(buffer));
+        formatter.write_changeset_id(500);
+        formatter.flush();
+        REQUIRE(body.str() == "{\"id\":500}");
+    }
+}
+
+
 TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create_json", "[changeset][json][db]" ) {
     init_changesets(tdb);
 
@@ -622,6 +650,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create_json", "[changese
     process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
 
     REQUIRE(req.response_status() == 200);
+    REQUIRE(req.header().str().find("Content-Type: application/json") != std::string::npos);
     REQUIRE(req.body().str() == "{\"id\":500}");
 
     auto sel = tdb.get_data_selection();
