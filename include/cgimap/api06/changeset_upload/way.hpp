@@ -35,6 +35,12 @@ public:
     m_way_nodes.emplace_back(waynode);
   }
 
+  void add_way_nodes(const std::vector<osm_nwr_signed_id_t>& waynodes) {
+    for (auto& waynode : waynodes) {
+      add_way_node(waynode);
+    }
+  }
+
   void add_way_node(const std::string &waynode) {
 
     osm_nwr_signed_id_t _waynode = 0;

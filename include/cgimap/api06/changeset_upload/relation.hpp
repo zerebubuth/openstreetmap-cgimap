@@ -16,6 +16,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace api06 {
@@ -110,11 +111,22 @@ public:
 
   ~Relation() override = default;
 
-  void add_member(RelationMember &member) {
+  void add_member(const RelationMember &member) {
     if (!member.is_valid())
       throw payload_error(
           "Relation member does not include all mandatory fields");
     m_relation_member.emplace_back(member);
+  }
+
+  void add_members(std::vector<RelationMember> members) {
+    for (const auto& member : members) {
+      if (!member.is_valid())
+        throw payload_error(
+            "Relation member does not include all mandatory fields");
+    }
+    for (auto& member : members) {
+      m_relation_member.emplace_back(std::move(member));
+    }
   }
 
   [[nodiscard]] const std::vector<RelationMember> &members() const {
