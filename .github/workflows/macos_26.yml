@@ -1,0 +1,55 @@
+name: Build on macOS 26
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS 26 (${{ matrix.architecture }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - architecture: ARM64
+            runner: macos-26
+
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install dependencies
+        run: |
+          brew install boost fmt fcgi yajl libmemcached libpqxx postgresql@18
+
+      - name: Configure PostgreSQL environment
+        run: |
+          POSTGRESQL_PREFIX="$(brew --prefix postgresql@18)"
+          echo "$POSTGRESQL_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "CPPFLAGS=-I$POSTGRESQL_PREFIX/include" >> "$GITHUB_ENV"
+          echo "LDFLAGS=-L$POSTGRESQL_PREFIX/lib" >> "$GITHUB_ENV"
+          echo "PKG_CONFIG_PATH=$POSTGRESQL_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
+          echo "CMAKE_PREFIX_PATH=$POSTGRESQL_PREFIX${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}" >> "$GITHUB_ENV"
+          echo "CXXFLAGS=-Wall -Wextra -Wpedantic -Wno-unused-parameter" >> "$GITHUB_ENV"
+
+      - name: build
+        run: |
+            POSTGRESQL_PREFIX="$(brew --prefix postgresql@18)"
+            cmake -S . -B build \
+              -DBUILD_SHARED_LIBS=OFF \
+              -DBUILD_TESTING=ON \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DPostgreSQL_ROOT="$POSTGRESQL_PREFIX" \
+              -DPostgreSQL_INCLUDE_DIR="$POSTGRESQL_PREFIX/include" \
+              -DPostgreSQL_LIBRARY="$POSTGRESQL_PREFIX/lib/libpq.dylib" && \
+            cmake --build build --parallel "$(sysctl -n hw.ncpu)" && \
+            ctest --test-dir build --output-on-failure -E "db"
+
+      - name: Running openstreetmap-cgimap
+        run: |
+           ./build/openstreetmap-cgimap --help
