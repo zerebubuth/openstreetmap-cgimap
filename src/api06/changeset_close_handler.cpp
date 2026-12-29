@@ -28,6 +28,7 @@ changeset_close_responder::changeset_close_responder(mime::type mt,
     : text_responder(mt) {
 
   auto changeset_updater = upd.get_changeset_updater(req_ctx, changeset);
+  changeset_updater->lock_current_changeset(false);
   changeset_updater->api_close_changeset();
   upd.commit();
 }
