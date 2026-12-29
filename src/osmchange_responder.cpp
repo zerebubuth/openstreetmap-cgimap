@@ -194,17 +194,31 @@ struct sorting_formatter : public output_formatter {
 
   void write(output_formatter &fmt) {
     std::sort(m_elements.begin(), m_elements.end());
+    if (fmt.mime_type() == mime::type::application_json)
+      write_json(fmt);
+    else
+      write_xml(fmt);
+  }
+
+private:
+  std::vector<element> m_elements;
+
+  void write_json(output_formatter &fmt) {
+    for (const auto &e : m_elements) {
+      write_element(e, fmt);
+    }
+  }
+
+  void write_xml(output_formatter &fmt) {
     for (const auto &e : m_elements) {
       if (e.m_info.version == 1) {
         fmt.start_action(action_type::create);
         write_element(e, fmt);
         fmt.end_action(action_type::create);
-
       } else if (e.m_info.visible) {
         fmt.start_action(action_type::modify);
         write_element(e, fmt);
         fmt.end_action(action_type::modify);
-
       } else {
         fmt.start_action(action_type::del);
         write_element(e, fmt);
@@ -212,9 +226,6 @@ struct sorting_formatter : public output_formatter {
       }
     }
   }
-
-private:
-  std::vector<element> m_elements;
 
   void write_element(const element &e, output_formatter &fmt) {
     switch (e.m_type) {
@@ -241,7 +252,7 @@ osmchange_responder::osmchange_responder(mime::type mt, data_selection &s)
 }
 
 std::vector<mime::type> osmchange_responder::types_available() const {
-  return {mime::type::application_xml};
+  return {mime::type::application_xml, mime::type::application_json};
 }
 
 void osmchange_responder::write(output_formatter& fmt,
