@@ -86,6 +86,10 @@ void text_formatter::write_relation(const element_info &elem,
   // nothing needed here
 }
 
+void text_formatter::write_changeset_id(osm_changeset_id_t changeset) {
+  writer->text(std::to_string(changeset));
+}
+
 void text_formatter::write_changeset(const changeset_info &elem,
                                     const tags_t &tags,
                                     bool include_comments,

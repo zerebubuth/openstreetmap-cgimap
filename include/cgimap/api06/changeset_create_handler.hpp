@@ -12,18 +12,26 @@
 
 #include <string>
 
-#include "cgimap/text_responder.hpp"
+#include "cgimap/handler.hpp"
 #include "cgimap/handler.hpp"
 #include "cgimap/request.hpp"
 
 namespace api06 {
 
-class changeset_create_responder : public text_responder {
+class changeset_create_responder : public responder {
 public:
   changeset_create_responder(mime::type,
                              data_update &,
                              const std::string &,
                              const RequestContext& req_ctx);
+
+  std::vector<mime::type> types_available() const override;
+  void write(output_formatter&,
+             const std::string &,
+             const std::chrono::system_clock::time_point &) override;
+
+private:
+  osm_changeset_id_t changeset;
 };
 
 class changeset_create_handler : public payload_enabled_handler {

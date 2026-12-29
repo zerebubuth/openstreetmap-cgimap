@@ -48,7 +48,7 @@ changeset_update_sel_responder::changeset_update_sel_responder(
     mime::type mt,
     data_selection &sel,
     osm_changeset_id_t changeset_id)
-    : osm_current_responder(mt, sel),
+    : osm_changeset_responder(mt, sel, false),
       sel(sel) {
 
   sel.select_changesets({changeset_id});

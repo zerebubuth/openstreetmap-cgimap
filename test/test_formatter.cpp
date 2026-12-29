@@ -137,6 +137,10 @@ void test_formatter::write_relation(const element_info &elem,
   m_relations.emplace_back(elem, members, tags);
 }
 
+void test_formatter::write_changeset_id(osm_changeset_id_t changeset) {
+  m_created_changeset = changeset;
+}
+
 void test_formatter::write_changeset(const changeset_info &elem, const tags_t &tags,
                                      bool include_comments, const comments_t &comments,
                                      const std::chrono::system_clock::time_point &time) {

@@ -145,6 +145,10 @@ struct sorting_formatter : public output_formatter {
 
   // LCOV_EXCL_START
 
+  void write_changeset_id(osm_changeset_id_t) override {
+    throw std::runtime_error("sorting_formatter::write_changeset_id unimplemented");
+  }
+
   void write_changeset(
     const changeset_info &,
     const tags_t &,
