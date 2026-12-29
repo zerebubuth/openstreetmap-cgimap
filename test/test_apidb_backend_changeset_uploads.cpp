@@ -2439,6 +2439,22 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
     REQUIRE(req.response_status() == 200);
   }
 
+  SECTION("Try to add a node to a changeset that is already closed, X-Error-Format: JSON error format response")
+  {
+    req.set_header("REQUEST_URI", "/api/0.6/changeset/3/upload");
+    req.set_header("HTTP_X_ERROR_FORMAT", "json");
+
+    req.set_payload(R"(<osmChange version="0.6" generator="iD">
+                   <create><node id="-5" lon="11" lat="46" version="0" changeset="3"/></create>
+                </osmChange>)");
+
+    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
+
+    REQUIRE_THAT(req.body().str(), StartsWith("{\"error\":"));
+    REQUIRE_THAT(req.body().str(), Catch::Matchers::ContainsSubstring("The changeset 3 was closed"));
+    REQUIRE(req.response_status() == 200);
+  }
+
   SECTION("Try to add a nodes, ways, relations to a changeset")
   {
     // Set sequences to new start values

@@ -15,6 +15,7 @@
 #include "cgimap/choose_formatter.hpp"
 #include "cgimap/output_formatter.hpp"
 #include "cgimap/output_writer.hpp"
+#include "cgimap/json_writer.hpp"
 #include "cgimap/util.hpp"
 #include "cgimap/oauth2.hpp"
 
@@ -26,6 +27,75 @@
 
 
 namespace {
+
+constexpr int ok_status = 200;
+
+enum class error_format {
+  text,
+  xml,
+  json
+};
+
+bool has_media_type(const char *value, std::string_view media_type) {
+  return value && std::string_view(value).find(media_type) != std::string_view::npos;
+}
+
+error_format requested_error_format(const request &req) {
+  const char *format = req.get_param("HTTP_X_ERROR_FORMAT");
+
+  if (format && iequals(format, "xml")) {
+    return error_format::xml;
+  }
+  if (format && iequals(format, "json")) {
+    return error_format::json;
+  }
+  if (has_media_type(req.get_param("HTTP_ACCEPT"), "application/json") ||
+      has_media_type(req.get_param("CONTENT_TYPE"), "application/json")) {
+    return error_format::json;
+  }
+
+  return error_format::text;
+}
+
+void respond_xml_error(const http::exception &e, request &req) {
+  req.status(ok_status)
+     .add_header("Content-Type", "application/xml; charset=utf-8")
+     .put(fmt::format("<?xml version=\"1.0\" encoding=\"utf-8\" ?>\r\n"
+                      "<osmError>\r\n<status>{} {}</status>\r\n"
+                      "<message>{}</message>\r\n</osmError>\r\n",
+                      e.code(), e.header(), e.what()));
+}
+
+void respond_json_error(const http::exception &e, request &req,
+                        bool explicit_format) {
+  req.status(explicit_format ? ok_status : e.code())
+     .add_header("Content-Type", "application/json; charset=utf-8");
+
+  json_writer writer(req.get_buffer(), false);
+  writer.error(e.what());
+}
+
+void respond_text_error(const http::exception &e, request &req) {
+  const std::string message(e.what());
+  std::string header_message = message.substr(0, 250);
+  std::ranges::replace(header_message, '\n', ' ');
+
+  req.status(e.code())
+     .add_header("Content-Type", "text/plain")
+     .add_header("Content-Length", std::to_string(message.size()))
+     .add_header("Error", header_message)
+     .add_header("Cache-Control", "no-cache");
+
+  if (e.code() == 429) {
+    if (const auto *bandwidth_exception =
+            dynamic_cast<const http::bandwidth_limit_exceeded *>(&e)) {
+      req.add_header("Retry-After",
+                     std::to_string(bandwidth_exception->retry_seconds));
+    }
+  }
+
+  req.put(message);
+}
 
 void validate_user_db_update_permission (
     const RequestContext& req_ctx,
@@ -118,35 +188,18 @@ void respond_error(const http::exception &e, request &r) {
   logger::message("Returning with http error {} with reason {}",
                   e.code(), e.what());
 
-  const char *error_format = r.get_param("HTTP_X_ERROR_FORMAT");
-
-  if (error_format && iequals(error_format, "xml")) {
-    r.status(200)
-     .add_header("Content-Type", "application/xml; charset=utf-8");
-
-    r.put(fmt::format("<?xml version=\"1.0\" encoding=\"utf-8\" ?>\r\n" \
-        "<osmError>\r\n<status>{} {}</status>\r\n<message>{}</message>\r\n</osmError>\r\n", e.code(), e.header(), e.what()));
-
-  } else {
-    std::string message(e.what());
-
-    std::string message_error_header = message.substr(0, 250);                           // limit HTTP header to 250 chars
-    std::ranges::replace(message_error_header, '\n', ' ');   // replace newline by space (newlines screw up HTTP header)
-
-    r.status(e.code())
-      .add_header("Content-Type", "text/plain")
-      .add_header("Content-Length", std::to_string(message.size()))
-      .add_header("Error", message_error_header)
-      .add_header("Cache-Control", "no-cache");
-
-    if (e.code() == 429) {
-      if (auto bandwidth_exception = dynamic_cast<const http::bandwidth_limit_exceeded*>(&e)) {
-        r.add_header("Retry-After",
-                      std::to_string(bandwidth_exception->retry_seconds));
-      }
-    }
-
-    r.put(message);   // output the message as well
+  switch (requested_error_format(r)) {
+  case error_format::xml:
+    respond_xml_error(e, r);
+    break;
+  case error_format::json: {
+    const char *format = r.get_param("HTTP_X_ERROR_FORMAT");
+    respond_json_error(e, r, format && iequals(format, "json"));
+    break;
+  }
+  case error_format::text:
+    respond_text_error(e, r);
+    break;
   }
 
   r.finish();

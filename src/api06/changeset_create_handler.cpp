@@ -10,7 +10,8 @@
 #include "cgimap/types.hpp"
 #include "cgimap/http.hpp"
 #include "cgimap/api06/changeset_create_handler.hpp"
-#include "cgimap/api06/changeset_upload/changeset_input_format.hpp"
+#include "cgimap/api06/changeset_upload/changeset_json_input_format.hpp"
+#include "cgimap/api06/changeset_upload/changeset_xml_input_format.hpp"
 #include "cgimap/backend/apidb/changeset_upload/changeset_updater.hpp"
 
 #include <string>
@@ -26,7 +27,12 @@ changeset_create_responder::changeset_create_responder(mime::type mt,
   osm_changeset_id_t changeset = 0;
 
   auto changeset_updater = upd.get_changeset_updater(req_ctx, changeset);
-  auto tags = ChangesetXMLParser().process_message(payload);
+  std::map<std::string, std::string> tags;
+  if (mt == mime::type::application_json) {
+    tags = ChangesetJSONParser().process_message(payload);
+  } else {
+    tags = ChangesetXMLParser().process_message(payload);
+  }
   changeset = changeset_updater->api_create_changeset(tags);
 
   output_text = std::to_string(changeset);
