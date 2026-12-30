@@ -187,7 +187,7 @@ std::size_t generate_response(request &req, responder &responder, const std::str
   req.status(200)
      .add_header("Content-Type", fmt::format("{}; charset=utf-8",
                                   mime::to_string(best_mime_type)))
-     .add_header("Content-Encoding", encoding->name())
+     .add_header("Content-Encoding", std::string{encoding->name()})
      .add_header("Cache-Control", "private, max-age=0, must-revalidate");
 
   // create the XML/JSON/text writer with the FCGI streams as output
@@ -338,7 +338,7 @@ process_head_request(request& req, const handler& handler,
   req.status(200)
      .add_header("Content-Type", fmt::format("{}; charset=utf-8",
                                   mime::to_string(best_mime_type)))
-     .add_header("Content-Encoding", encoding->name())
+     .add_header("Content-Encoding", std::string{encoding->name()})
      .add_header("Cache-Control", "no-cache");
 
   // ensure the request is finished
