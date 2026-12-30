@@ -171,7 +171,7 @@ const encoding* choose_encoding(std::string_view accept_encoding) {
   std::vector<std::pair<const encoding*, float>> potential_encodings{};
 
   HttpListView accept_encodings{accept_encoding};
-  
+
   for (const auto& encoding_id : accept_encodings.values) {
     for (const auto& enc : get_supported_encodings()) {
       if (enc->matches(encoding_id.item)) {
@@ -181,8 +181,8 @@ const encoding* choose_encoding(std::string_view accept_encoding) {
           if (param.key == "q") {
             auto [last_parsed, ec] = std::from_chars(param.value.begin(), param.value.end(), q);
 
-            if ((ec != std::errc()) || 
-                (last_parsed != param.value.end()) || 
+            if ((ec != std::errc()) ||
+                (last_parsed != param.value.end()) ||
                 !(std::isfinite(q) && 0.0 <= q && q <= 1.0)) {
               throw http::bad_request("Malformed encoding quality value parameter");
             }
@@ -199,8 +199,8 @@ const encoding* choose_encoding(std::string_view accept_encoding) {
     }
   }
 
-  std::ranges::stable_sort(potential_encodings, 
-                           std::ranges::greater(), 
+  std::ranges::stable_sort(potential_encodings,
+                           std::ranges::greater(),
                            &std::pair<const encoding*, float>::second);
 
   // Find first non 0 quality encoding
@@ -296,49 +296,79 @@ unsigned long parse_content_length(const std::string &content_length_str) {
 
 
 http::HttpParameterView http::HttpParameterView::parse(std::string_view param) {
-  auto param_parts = param 
-    | std::ranges::views::split('=') 
-    | std::ranges::views::transform([](const auto& x){ return trim(std::string_view{x.begin(), x.end()}); });
-
-  auto param_begin = param_parts.begin();
-  auto param_end = param_parts.end();
-
-  std::string_view param_key = pop_or_throw(param_begin, param_end, http::bad_request("Missing parameter key in http header list"));
-  if (param_key.empty()) {
-    throw http::bad_request("Empty parameter key in http header list");
+  param = trim(param);
+  const auto separator = param.find('=');
+  if (separator == std::string_view::npos) {
+    throw http::bad_request("Missing parameter key in http header list");
   }
-  std::string_view param_value = pop_or_throw(param_begin, param_end, http::bad_request("Missing parameter value in http header list"));
-  if (param_value.empty()) {
-    throw http::bad_request("Empty parameter value in http header list");
-  }
-
-  if (param_begin != param_end) {
+  if (param.find('=', separator + 1) != std::string_view::npos) {
     throw http::bad_request("Malformed parameter in http header list");
   }
 
-  return {param_key, param_value};
+  const auto key = trim(param.substr(0, separator));
+  const auto value = trim(param.substr(separator + 1));
+  if (key.empty()) {
+    throw http::bad_request("Empty parameter key in http header list");
+  }
+  if (value.empty()) {
+    throw http::bad_request("Empty parameter value in http header list");
+  }
+
+  return {key, value};
 }
 
 http::HttpItemView http::HttpItemView::parse(std::string_view list_value) {
-  auto params = list_value 
-    | std::ranges::views::split(';') 
-    | std::ranges::views::transform([](const auto& x){ return trim(std::string_view{x.begin(), x.end()}); });
+  std::vector<HttpParameterView> parameters;
+  std::size_t begin = 0;
+  std::string_view item;
 
-  if (std::ranges::empty(params)) {
-    throw http::bad_request("Malformed http header list value");
+  for (std::size_t pos = 0; pos <= list_value.size(); ++pos) {
+    if (pos != list_value.size() && list_value[pos] != ';') {
+      continue;
+    }
+
+    const auto segment = trim(list_value.substr(begin, pos - begin));
+    if (item.empty()) {
+      if (segment.empty()) {
+        throw http::bad_request("Malformed http header list value");
+      }
+      item = segment;
+    } else {
+      if (segment.empty()) {
+        throw http::bad_request("Malformed parameter in http header list");
+      }
+      parameters.push_back(HttpParameterView::parse(segment));
+    }
+    begin = pos + 1;
   }
 
-  auto item = params.front();
+  return {item, std::move(parameters)};
+}
 
-  if (item.empty()) {
-    throw http::bad_request("Malformed http header list value");
+std::vector<http::HttpItemView> http::HttpListView::parse(std::string_view header) {
+  if (trim(header).empty()) {
+    throw http::bad_request("Invalid empty http header");
   }
 
-  auto xs = params
-    | std::views::drop(1)
-    | std::views::transform(http::HttpParameterView::parse);
+  std::vector<HttpItemView> values;
+  std::size_t begin = 0;
+  for (std::size_t pos = 0; pos <= header.size(); ++pos) {
+    if (pos != header.size() && header[pos] != ',') {
+      continue;
+    }
 
-  return http::HttpItemView{item, {xs.begin(), xs.end()}};
+    const auto item = trim(header.substr(begin, pos - begin));
+    if (item.empty()) {
+      throw http::bad_request("Malformed http header list value");
+    }
+    values.push_back(HttpItemView::parse(item));
+    begin = pos + 1;
+  }
+
+  if (values.empty()) {
+    throw http::bad_request("Invalid empty http header");
+  }
+  return values;
 }
 
 } // namespace http

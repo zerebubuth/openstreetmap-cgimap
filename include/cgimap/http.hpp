@@ -390,23 +390,9 @@ struct HttpItemView {
 struct HttpListView {
   std::vector<HttpItemView> values;
 
-  static constexpr auto parse(std::string_view header) {
-    auto xs = header
-      | std::ranges::views::split(',')
-      | std::ranges::views::transform([](const auto& x){ return std::string_view{x.begin(), x.end()}; })
-      | std::ranges::views::transform(HttpItemView::parse);
+  static std::vector<HttpItemView> parse(std::string_view header);
 
-    if (std::ranges::empty(xs)) {
-      throw bad_request("Invalid empty http header");
-    }
-
-    return xs;
-  }
-
-  explicit constexpr HttpListView(std::string_view header) : values{/* C++23: {std::from_range_t, parse(header)} */} {
-    auto xs = parse(header);
-    values = {xs.begin(), xs.end()};
-  }
+  explicit HttpListView(std::string_view header) : values(parse(header)) {}
 };
 
 } // namespace http
