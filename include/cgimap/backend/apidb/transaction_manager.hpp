@@ -28,12 +28,12 @@ class pqxx_stats {
     pqxx_stats() = default;
 
     void log_statement_stats(std::string_view statement, const pqxx::result &res) const {
-      logger::message(fmt::format("Executed prepared statement {} in {:d} ms, returning {:d} rows, {:d} affected rows",
-        statement, get_elapsed(), res.size(), res.affected_rows()));
+      logger::message("Executed prepared statement {} in {:d} ms, returning {:d} rows, {:d} affected rows",
+        statement, get_elapsed(), res.size(), res.affected_rows());
     }
 
     void log_commit_stats() const {
-      logger::message(fmt::format("COMMIT transaction in {:d} ms", get_elapsed()));
+      logger::message("COMMIT transaction in {:d} ms", get_elapsed());
     }
 
   private:
@@ -87,9 +87,9 @@ private:
     const auto end = std::chrono::steady_clock::now();
     const auto elapsed = std::chrono::duration_cast < std::chrono::milliseconds > (end - m_start);
 
-    logger::message(fmt::format(
+    logger::message(
             "Executed COPY statement for table {} in {:d} ms, inserted {:d} rows",
-            m_table, elapsed.count(), row_count));
+            m_table, elapsed.count(), row_count);
   }
 
   pqxx::stream_to m_stream;

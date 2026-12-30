@@ -75,8 +75,8 @@ void respond_404(const http::not_found &e, request &r) {
 
 void respond_401(const http::unauthorized &e, request &r) {
   // According to rfc7235 we MUST send a WWW-Authenticate header field
-  logger::message(fmt::format("Returning with http error {} with reason {}",
-                  e.code(), e.what()));
+  logger::message("Returning with http error {} with reason {}",
+                  e.code(), e.what());
 
   std::string message(e.what());
 
@@ -94,8 +94,8 @@ void respond_401(const http::unauthorized &e, request &r) {
 void response_415(const http::unsupported_media_type&e, request &r) {
 
   // According to rfc7694
-  logger::message(fmt::format("Returning with http error {} with reason {}",
-                  e.code(), e.what()));
+  logger::message("Returning with http error {} with reason {}",
+                  e.code(), e.what());
 
   std::string message(e.what());
 
@@ -115,8 +115,8 @@ void response_415(const http::unsupported_media_type&e, request &r) {
 }
 
 void respond_error(const http::exception &e, request &r) {
-  logger::message(fmt::format("Returning with http error {} with reason {}",
-                  e.code(), e.what()));
+  logger::message("Returning with http error {} with reason {}",
+                  e.code(), e.what());
 
   const char *error_format = r.get_param("HTTP_X_ERROR_FORMAT");
 
@@ -211,7 +211,7 @@ std::size_t generate_response(request &req, responder &responder, const std::str
 
   } catch (const output_writer::write_error &e) {
     // don't do anything - just go on to the next request.
-    logger::message(fmt::format("Caught write error, aborting request: {}", e.what()));
+    logger::message("Caught write error, aborting request: {}", e.what());
 
   } catch (const std::exception &e) {
     // errors here are unrecoverable (fatal to the request but maybe
@@ -232,7 +232,7 @@ process_get_request(request& req, const handler& handler,
                     const std::string &ip, const std::string &generator) {
   // request start logging
   const std::string request_name = handler.log_name();
-  logger::message(fmt::format("Started request for {} from {}", request_name, ip));
+  logger::message("Started request for {} from {}", request_name, ip);
 
   // Collect all object ids (nodes/ways/relations/...) for the respective endpoint
   responder_ptr_t responder = handler.responder(selection);
@@ -258,7 +258,7 @@ process_post_put_request(RequestContext& req_ctx,
 
   // request start logging
   const std::string request_name = handler.log_name();
-  logger::message(fmt::format("Started request for {} from {}", request_name, ip));
+  logger::message("Started request for {} from {}", request_name, ip);
 
   try {
     const auto & pe_handler = dynamic_cast< const payload_enabled_handler& >(handler);
@@ -316,7 +316,7 @@ process_head_request(request& req, const handler& handler,
                      const std::string &ip) {
   // request start logging
   const std::string request_name = handler.log_name();
-  logger::message(fmt::format("Started HEAD request for {} from {}", request_name, ip));
+  logger::message("Started HEAD request for {} from {}", request_name, ip);
 
   // We don't actually use the resulting data from the DB request,
   // but it might throw an error which results in a 404 or 410 response
@@ -469,7 +469,7 @@ void process_request(request &req, rate_limiter &limiter,
     if (method != http::method::OPTIONS) {
       if (auto [exceeded_limit, retry_seconds] = limiter.check(client_key, is_moderator);
           exceeded_limit) {
-        logger::message(fmt::format("Rate limiter rejected request from {}", client_key));
+        logger::message("Rate limiter rejected request from {}", client_key);
         throw http::bandwidth_limit_exceeded(retry_seconds);
       }
     }
@@ -529,10 +529,10 @@ void process_request(request &req, rate_limiter &limiter,
     // logging twice when an error is thrown.)
     const auto end_time = std::chrono::high_resolution_clock::now();
     const auto delta = std::chrono::duration_cast<std::chrono::milliseconds>(end_time - start_time).count();
-    logger::message(fmt::format("Completed request for {} from {} in {:d} ms returning {:d} bytes",
+    logger::message("Completed request for {} from {} in {:d} ms returning {:d} bytes",
                     request_name, ip,
                     delta,
-                    bytes_written));
+                    bytes_written);
 
   } catch (const http::not_found &e) {
     // most errors are passed back giving the client a choice of whether to

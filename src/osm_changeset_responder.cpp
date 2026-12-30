@@ -34,8 +34,8 @@ void osm_changeset_responder::write(output_formatter& fmt,
     sel.write_changesets(fmt, now);
 
   } catch (const std::exception &e) {
-    logger::message(fmt::format("Caught error in osm_changeset_responder: {}",
-                      e.what()));
+    logger::message("Caught error in osm_changeset_responder: {}",
+                      e.what());
     fmt.error(e);
   }
 

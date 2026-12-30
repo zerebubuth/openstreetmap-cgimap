@@ -45,7 +45,7 @@ memcached_rate_limiter::memcached_rate_limiter(
     memcached_server_push(ptr, server_list);
     memcached_server_list_free(server_list);
 
-    logger::message(fmt::format("memcached rate limiting enabled ({})", server));
+    logger::message("memcached rate limiting enabled ({})", server);
   }
 }
 

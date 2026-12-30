@@ -39,8 +39,8 @@ void osm_current_responder::write(output_formatter& fmt,
     sel.write_relations(fmt);  // all selected relations
 
   } catch (const std::exception &e) {
-    logger::message(fmt::format("Caught error in osm_current_responder: {}",
-                      e.what()));
+    logger::message("Caught error in osm_current_responder: {}",
+                      e.what());
     fmt.error(e);
   }
   fmt.end_element();
