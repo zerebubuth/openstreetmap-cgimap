@@ -144,6 +144,7 @@ pgsql_update::factory::factory(const po::variables_map &opts)
     m_api_write_disabled(false),
     m_errorhandler(m_connection) {
 
+  m_prep_stmt.reserve(64);
   check_postgres_version(m_connection);
   m_connection.set_client_encoding("utf8");
 

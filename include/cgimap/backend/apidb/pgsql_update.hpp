@@ -63,7 +63,7 @@ public:
     pqxx::connection m_connection;
     bool m_api_write_disabled;
     pqxx::quiet_errorhandler m_errorhandler;
-    std::set<std::string> m_prep_stmt;  // keeps track of already prepared statements
+    std::vector<std::string_view> m_prep_stmt;  // keeps track of already prepared statements
   };
 
 private:
