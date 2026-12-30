@@ -51,6 +51,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 #include <utility>
 
@@ -83,29 +84,31 @@ struct router {
   // concrete rule match / constructor class
   template <typename Handler, typename Rule>
   struct rule : public rule_base {
-    explicit constexpr rule(Rule&& r) : r(std::forward<Rule>(r)) {}
+    template <typename R>
+    explicit constexpr rule(R&& r) : r(std::forward<R>(r)) {}
 
     // try to match the expression. if it succeeds, call the Handler constructor
-    // with the request ("params") and the matched DSL arguments ("sequence", a tuple).
+    // with the request ("req") and the matched DSL arguments ("params", a tuple).
     std::unique_ptr<handler> invoke_if(const std::vector<std::string_view> &parts,
-                                       request &params) override {
+                                       request &req) override {
+
+      // Check if number of given URL path segments matches what the Rule expects
+      if (Rule::fragment_count::value != parts.size())
+        return nullptr;
 
       auto begin = parts.begin();
-      auto [sequence, error] = r.match(begin, parts.end());
+      auto [params, error] = r.match(begin, parts.end());
 
       if (error)  // no match
         return nullptr;
 
-      if (begin != parts.end()) // still some unmatched parts left
-        return nullptr;
-
-      // construct new Handler instance with matched parameters
+      // construct new Handler instance using req and any additonal matched parameters
       return std::apply(
-          [&params](auto &&...args) {
+          [&req]<typename ...T>(T&& ...args) {
             return std::make_unique<Handler>(
-                params, std::forward<decltype(args)>(args)...);
+                req, std::forward<T>(args)...);
           },
-          sequence);
+          params);
     }
 
     private:
@@ -116,24 +119,27 @@ struct router {
   // add rule to match HTTP GET method only
   template <NoPayload Handler, typename Rule>
   router& GET(Rule&& r) {
+    using concrete_rule = std::remove_cvref_t<Rule>;
 
-    rules_get.push_back(std::make_unique<rule<Handler, Rule> >(std::forward<Rule>(r)));
+    rules_get.push_back(std::make_unique<rule<Handler, concrete_rule>>(std::forward<Rule>(r)));
     return *this;
   }
 
   // add rule to match HTTP POST method only
   template <Payload Handler, typename Rule>
   router& POST(Rule&& r) {
+    using concrete_rule = std::remove_cvref_t<Rule>;
 
-    rules_post.push_back(std::make_unique<rule<Handler, Rule> >(std::forward<Rule>(r)));
+    rules_post.push_back(std::make_unique<rule<Handler, concrete_rule>>(std::forward<Rule>(r)));
     return *this;
   }
 
   // add rule to match HTTP PUT method only
   template <Payload Handler, typename Rule>
   router& PUT(Rule&& r) {
+    using concrete_rule = std::remove_cvref_t<Rule>;
 
-    rules_put.push_back(std::make_unique<rule<Handler, Rule> >(std::forward<Rule>(r)));
+    rules_put.push_back(std::make_unique<rule<Handler, concrete_rule>>(std::forward<Rule>(r)));
     return *this;
   }
 
@@ -259,7 +265,7 @@ namespace {
  * figures out the mime type from the path specification, e.g: a resource ending
  * in .xml should be application/xml, .json should be application/json, etc...
  */
-  std::pair<std::string, mime::type> resource_mime_type(const std::string &path) {
+  std::pair<std::string_view, mime::type> resource_mime_type(std::string_view path) {
 
   using enum mime::type;
 
@@ -274,7 +280,7 @@ namespace {
   return {path, unspecified_type};
 }
 
-std::unique_ptr<handler> route_resource(request &req, const std::string &path,
+std::unique_ptr<handler> route_resource(request &req, std::string_view path,
                              const router * r) {
 
   // strip off the format-spec, if there is one
@@ -303,7 +309,7 @@ std::unique_ptr<handler> routes::operator()(request &req) const {
   std::unique_ptr<handler> hptr;
   // check the prefix
   if (path.starts_with(common_prefix)) {
-    hptr = route_resource(req, std::string(path, common_prefix.size()), r.get());
+    hptr = route_resource(req, std::string_view(path).substr(common_prefix.size()), r.get());
   }
 
   if (!hptr) {
