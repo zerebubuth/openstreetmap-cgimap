@@ -198,16 +198,10 @@ public:
 	long maxlat;
 	long maxlon;
 
-	bbox_t() : minlat(200 * global_settings::get_scale()),
-	           minlon(200 * global_settings::get_scale()),
-		   maxlat(-200 * global_settings::get_scale()),
-		   maxlon(-200 * global_settings::get_scale()) {};
+  bbox_t() : bbox_t(global_settings::get_scale()) {}
 
 	bbox_t(double _minlat, double _minlon, double _maxlat, double _maxlon) :
-	  minlat(_minlat * global_settings::get_scale()),
-	  minlon(_minlon * global_settings::get_scale()),
-	  maxlat(_maxlat * global_settings::get_scale()),
-	  maxlon(_maxlon * global_settings::get_scale()) {};
+    bbox_t(_minlat, _minlon, _maxlat, _maxlon, global_settings::get_scale()) {}
 
 	void expand(const bbox_t& bbox)
 	{
@@ -219,9 +213,23 @@ public:
 
 	bool operator==(const bbox_t& bbox) const = default;
 
-	long linear_size() const {
+	[[nodiscard]] long linear_size() const {
 	  return ((maxlon - minlon) + (maxlat - minlat));
 	}
+
+  private:
+    bbox_t(int64_t scale) :
+        minlat(200 * scale),
+        minlon(200 * scale),
+        maxlat(-200 * scale),
+        maxlon(-200 * scale)
+    {}
+
+	bbox_t(double _minlat, double _minlon, double _maxlat, double _maxlon, int64_t scale) :
+	  minlat(_minlat * scale),
+	  minlon(_minlon * scale),
+	  maxlat(_maxlat * scale),
+	  maxlon(_maxlon * scale) {};
 };
 
 #endif
