@@ -1,0 +1,34 @@
+{
+	"name": "C++ openstreetmap-cgimap - Debian testing",
+	"build": {
+		"args": {
+			"REMOTE_USER": "${localEnv:USER}",
+			"REMOTE_UID": "${localEnv:REMOTE_UID:1000}",
+			"REMOTE_GID": "${localEnv:REMOTE_GID:1000}"
+		},
+		"dockerfile": "Dockerfile.testing",
+		"options": ["--network=host"]
+	},
+	"runArgs": [
+		"--cap-add=SYS_PTRACE",
+		"--security-opt",
+		"seccomp=unconfined",
+		"--network=host"
+	],
+	"mounts": [
+          "source=/var/run/postgresql/.s.PGSQL.5434,target=/var/run/postgresql/.s.PGSQL.5434,type=bind,consistency=cached"
+        ],
+	"features": {
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+	"remoteUser": "${localEnv:USER}",
+	"customizations": {
+		"vscode": {
+			"extensions": [
+				"ms-vscode.cmake-tools",
+				"ms-vscode.cpptools-extension-pack",
+				"JacquesLucke.gcov-viewer"
+			]
+		}
+	}
+}
