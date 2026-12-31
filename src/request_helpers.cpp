@@ -15,6 +15,7 @@
 #include <cstring>
 
 #include <fmt/core.h>
+#include <fmt/format.h>
 
 
 std::string fcgi_get_env(const request &req, const char *name, const char *default_value) {

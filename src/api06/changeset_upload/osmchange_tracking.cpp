@@ -14,6 +14,7 @@
 #include <fmt/core.h>
 
 #include <set>
+#include <stdexcept>
 #include <map>
 #include <utility>
 

@@ -14,6 +14,8 @@
 #include <stdexcept>
 
 #include <fmt/core.h>
+#include <fmt/format.h>
+
 
 namespace {
 // set the default HTTP response headers

@@ -14,8 +14,7 @@
 #include <ctime>
 
 #include <fmt/core.h>
-
-
+#include <fmt/format.h>
 
 std::chrono::system_clock::time_point parse_time(const std::string &s) {
   // parse only YYYY-MM-DDTHH:MM:SSZ

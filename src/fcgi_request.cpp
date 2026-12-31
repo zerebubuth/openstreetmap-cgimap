@@ -13,6 +13,8 @@
 #include "cgimap/output_buffer.hpp"
 
 #include <fmt/core.h>
+#include <fmt/format.h>
+
 
 #include <array>
 #include <stdexcept>
