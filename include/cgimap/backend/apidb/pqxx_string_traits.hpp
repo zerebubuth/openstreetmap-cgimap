@@ -101,22 +101,39 @@ public:
       // This serialization function doesn't work for nullable types
       static_assert(!pqxx::nullness<elt_type>::has_null);
 
-      auto elt_buf = buf.subspan(here);
-      auto out = elt_traits::to_buf(elt_buf, elt, c);
-      auto sz = std::size(out);
-      auto available_len = std::size(elt_buf);
+      std::size_t sz;
+      // Values such as tags and relation roles have already been escaped by
+      // cgimap::escape(). Copy them verbatim to avoid libpqxx quoting them again.
+      if constexpr (std::same_as<elt_type, std::string>)
+      {
+        sz = elt.size();
+        if (std::cmp_greater(sz, std::size(buf) - here))
+          throw pqxx::conversion_overrun{
+            "Buffer too small to convert string value to array.", c.loc
+          };
+        std::memcpy(buf.data() + here, elt.data(), sz);
+        here += sz;
+      }
+      else
+      {
+        // Numeric and other non-string values do not arrive preescaped, so let
+        // libpqxx serialize them with their registered string_traits.
+        auto elt_buf = buf.subspan(here);
+        auto out = elt_traits::to_buf(elt_buf, elt, c);
+        sz = std::size(out);
 
-      if (std::cmp_greater(sz, available_len))
-        throw pqxx::conversion_overrun{
-          std::format(
-              "Buffer too small to convert {} value to string (needs a {}-byte "
-              "buffer).",
-              name_type<elt_type>(), sz),
-          c.loc
-        };
-      // no-op if out.data() == buf.data() + here
-      std::memmove(buf.data() + here, out.data(), sz);
-      here += sz;
+        if (std::cmp_greater(sz, std::size(elt_buf)))
+          throw pqxx::conversion_overrun{
+            std::format(
+                "Buffer too small to convert {} value to string (needs a {}-byte "
+                "buffer).",
+                name_type<elt_type>(), sz),
+            c.loc
+          };
+        // no-op if out.data() == buf.data() + here
+        std::memmove(buf.data() + here, out.data(), sz);
+        here += sz;
+      }
 
       buf[here++] = array_separator<elt_type>;
       nonempty = true;
@@ -162,11 +179,15 @@ public:
 
   static std::size_t size_buffer(Container const &value) noexcept
   {
-      // Assume that no escaping is required (strings already need to be pre-escaped)!
+      // Strings already contain their PostgreSQL array quoting and escaping. Numeric
+      // elements use libpqxx's size calculation; both paths reserve one separator byte.
       return 3 + std::accumulate(    // +3 for curly braces and null byte at the end
                    std::begin(value), std::end(value), std::size_t{},
                    [](std::size_t acc, elt_type const &elt) {
-                     return acc + elt_traits::size_buffer(elt) + 1;  // +1 for comma separator between elements
+                     if constexpr (std::same_as<elt_type, std::string>)
+                       return acc + elt.size() + 1;
+                     else
+                       return acc + elt_traits::size_buffer(elt) + 1;  // +1 for comma separator between elements
                    });
   }
 

@@ -12,6 +12,16 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include "cgimap/backend/apidb/pqxx_string_traits.hpp"
+
+#if PQXX_VERSION_MAJOR >= 8
+TEST_CASE("pqxx_array_string_traits", "[pqxx][nodb]") {
+  const auto escaped = escape("ab\\c\\\"d1'234");
+  CHECK(pqxx::to_string(std::vector<std::string>{escaped}) == "{" + escaped + "}");
+  CHECK(pqxx::to_string(std::vector<int64_t>{1, 2, 3}) == "{1,2,3}");
+}
+#endif
+
 TEST_CASE("util_escape", "[util]") {
   CHECK(escape("") == "\"\"");
   CHECK(escape("abcd1234") == "\"abcd1234\"");

@@ -24,8 +24,8 @@ set(PQXX_VERSION ${PC_PQXX_VERSION})
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(PQXX
     FOUND_VAR PQXX_FOUND
-    REQUIRED_VARS 
-        PQXX_LIBRARY 
+    REQUIRED_VARS
+        PQXX_LIBRARY
         PQXX_INCLUDE_DIR
     VERSION_VAR PQXX_VERSION)
 
@@ -54,10 +54,12 @@ if(PQXX_FOUND AND NOT TARGET PQXX::PQXX)
         INTERFACE_INCLUDE_DIRECTORIES "${PQXX_INCLUDE_DIR}"
         INTERFACE_COMPILE_OPTIONS "${PC_PQXX_CFLAGS_OTHER}"
         VERSION "${PQXX_VERSION}")
-    target_link_libraries(PQXX::PQXX INTERFACE PostgreSQL::PostgreSQL)
+    if(PostgreSQL_LIBRARIES)
+        target_link_libraries(PQXX::PQXX INTERFACE ${PostgreSQL_LIBRARIES})
+    endif()
 endif()
 
-mark_as_advanced(FORCE 
+mark_as_advanced(FORCE
     PQXX_INCLUDE_DIRS
     PQXX_INCLUDE_DIRECTORIES
     PQXX_LIBRARIES
