@@ -38,15 +38,8 @@ changeset_responder::changeset_responder(mime::type mt,
 changeset_handler::changeset_handler(const request &req, osm_changeset_id_t id)
   : id(id), include_discussion(false) {
 
-  std::string decoded = http::urldecode(get_query_string(req));
-  const auto params = http::parse_params(decoded);
-  auto itr =
-    std::ranges::find_if(params,
-         [](const auto &header) {
-               return (header.first == "include_discussion");
-  });
-
-  include_discussion = (itr != params.end());
+  const auto &params = req.get_query_params();
+  include_discussion = params.contains("include_discussion");
 }
 
 

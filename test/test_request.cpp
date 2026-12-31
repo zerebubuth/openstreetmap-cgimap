@@ -93,6 +93,9 @@ void test_request::dispose() {}
 
 void test_request::set_header(const std::string &k, const std::string &v) {
   m_params[k] = v;  // requirement: same key can be set multiple times!
+  if (k == "QUERY_STRING" || k == "REQUEST_URI") {
+    invalidate_params();
+  }
 }
 
 std::stringstream &test_request::buffer() {
