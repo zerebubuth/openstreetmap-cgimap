@@ -10,6 +10,7 @@
 #include "cgimap/request.hpp"
 #include "cgimap/output_buffer.hpp"
 
+#include <cstring>
 #include <stdexcept>
 
 #include <fmt/core.h>
@@ -97,12 +98,50 @@ void request::check_workflow(workflow_status this_stage) {
   }
 }
 
+void request::invalidate_params() {
+  m_params_parsed = false;
+  params.clear();
+}
+
+const std::map<std::string, std::string>& request::get_params() const {
+  if (!m_params_parsed) {
+    const char *query_string = get_param("QUERY_STRING");
+
+    if (query_string == nullptr || std::strlen(query_string) == 0) {
+      const char *request_uri = get_param("REQUEST_URI");
+      if (request_uri != nullptr) {
+        const char *question_mark = std::strchr(request_uri, '?');
+        if (question_mark != nullptr) {
+          query_string = question_mark + 1;
+        } else {
+          query_string = "";
+        }
+      } else {
+        query_string = "";
+      }
+    }
+
+    const std::string decoded = http::urldecode(query_string);
+    for (const auto &[key, value] : http::parse_params(decoded)) {
+      params.emplace(key, value);
+    }
+    m_params_parsed = true;
+  }
+
+  return params;
+}
+
+const std::map<std::string, std::string>& request::get_query_params() const {
+  return get_params();
+}
+
 void request::reset() {
   m_workflow_status = status_NONE;
   m_status = 500;
   m_headers.clear();
   m_success_headers.clear();
   m_methods = http::method::GET | http::method::HEAD | http::method::OPTIONS;
+  invalidate_params();
 }
 
 void request::set_default_methods(http::method m) {

@@ -75,11 +75,8 @@ responder_ptr_t map_handler::responder(data_selection &x) const {
  * throwing an error if there was no valid bounding box.
  */
 bbox map_handler::validate_request(const request &req) {
-  std::string decoded = http::urldecode(get_query_string(req));
-  const auto params = http::parse_params(decoded);
-  auto itr =
-    std::ranges::find_if(params,
-        [](const auto &p) { return p.first == "bbox"; });
+  const auto &params = req.get_query_params();
+  auto itr = params.find("bbox");
 
   bbox bounds;
   if ((itr == params.end()) || !bounds.parse(itr->second)) {

@@ -47,12 +47,8 @@ id_version parse_single_id(std::string_view str) {
 std::vector<id_version> parse_id_list_params(const request &req,
                                              std::string_view param_name) {
 
-  std::string decoded = http::urldecode(get_query_string(req));
-  const auto params = http::parse_params(decoded);
-
-  auto itr = std::ranges::find_if(params, [&param_name](auto &x) {
-    return x.first == param_name;
-  });
+  const auto &params = req.get_query_params();
+  auto itr = params.find(std::string(param_name));
 
   if (itr == params.end())
     return {};

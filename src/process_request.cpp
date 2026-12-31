@@ -387,13 +387,9 @@ const std::string user_prefix("user:");
 // look in the request get parameters to see if the user requested that
 // redactions be shown
 bool show_redactions_requested(const request &req) {
-  std::string decoded = http::urldecode(get_query_string(req));
-  const auto params = http::parse_params(decoded);
-  auto itr = std::ranges::find_if(params,
-    [](const auto &param) -> bool {
-      return param.first == "show_redactions" && param.second == "true";
-    });
-  return itr != params.end();
+  const auto &params = req.get_query_params();
+  auto itr = params.find("show_redactions");
+  return itr != params.end() && itr->second == "true";
 }
 
 

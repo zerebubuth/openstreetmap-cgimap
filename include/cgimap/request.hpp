@@ -13,6 +13,7 @@
 #include "cgimap/http.hpp"
 
 #include <chrono>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -47,6 +48,13 @@ struct request {
   // get payload provided for the request. this is useful in particular
   // for HTTP POST and PUT requests.
   virtual std::string get_payload() = 0;
+
+  // URL-decoded query parameters. Parsing is performed once per request and
+  // the cache is invalidated when the request is reset or its headers change.
+  mutable std::map<std::string, std::string> params;
+  const std::map<std::string, std::string>& get_params() const;
+  const std::map<std::string, std::string>& get_query_params() const;
+  void invalidate_params();
 
   /********************** RESPONSE HEADER FUNCTIONS **************************/
 
@@ -136,6 +144,8 @@ private:
 
   // allowed methods, to be returned to the client in the CORS headers.
   http::method m_methods{http::method::GET | http::method::HEAD | http::method::OPTIONS};
+
+  mutable bool m_params_parsed{false};
 };
 
 #endif /* REQUEST_HPP */
