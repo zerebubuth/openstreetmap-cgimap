@@ -12,6 +12,7 @@
 #include <fstream>
 #include <ostream>
 #include <memory>
+#include <unistd.h>
 
 #include "cgimap/logger.hpp"
 
