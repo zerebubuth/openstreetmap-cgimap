@@ -12,6 +12,8 @@
 
 #include <cassert>
 #include <fmt/core.h>
+#include <fmt/format.h>
+
 
 test_output_buffer::test_output_buffer(std::ostream &out, std::ostream &body)
   : m_out(out), m_body(body) {

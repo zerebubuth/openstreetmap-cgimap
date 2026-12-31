@@ -13,7 +13,7 @@ RUN apt-get update -qq && \
        libboost-program-options-dev libyajl-dev \
        libpqxx-dev zlib1g-dev libfmt-dev \
        postgresql postgresql-server-dev-all dpkg-dev file \
-       clang-tidy cppcheck ninja-build locales clang-19 \
+       clang-tidy cppcheck ninja-build locales clang-23 \
        dh-cmake dh-cmake-compat dh-sequence-cmake debhelper postgresql-all \
        --no-install-recommends && \
     apt-get clean && \
@@ -22,16 +22,31 @@ RUN apt-get update -qq && \
 ARG REMOTE_USER
 ARG REMOTE_UID
 ARG REMOTE_GID
-RUN <<EOF
-   addgroup --gid ${REMOTE_GID} ${REMOTE_USER}
-   adduser --disabled-password --uid ${REMOTE_UID} --gid ${REMOTE_GID} ${REMOTE_USER}
-   echo ${REMOTE_USER} ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/${REMOTE_USER}
-   chmod 0440 /etc/sudoers.d/${REMOTE_USER}
-EOF
 
-ENV HOME /home/${REMOTE_USER}
+RUN set -eux; \
+    if getent group "${REMOTE_GID}"; then \
+        GROUP_NAME=$(getent group "${REMOTE_GID}" | cut -d: -f1); \
+    else \
+        groupadd --gid "${REMOTE_GID}" "${REMOTE_USER}"; \
+        GROUP_NAME="${REMOTE_USER}"; \
+    fi; \
+    if getent passwd "${REMOTE_UID}"; then \
+        echo "UID ${REMOTE_UID} already exists"; \
+        exit 1; \
+    fi; \
+    useradd --uid "${REMOTE_UID}" \
+            --gid "${REMOTE_GID}" \
+            --create-home \
+            --shell /bin/bash \
+            "${REMOTE_USER}"; \
+    echo "${REMOTE_USER} ALL=(ALL) NOPASSWD:ALL" \
+        > "/etc/sudoers.d/${REMOTE_USER}"; \
+    chmod 0440 "/etc/sudoers.d/${REMOTE_USER}"
 
-ENV LANG C.UTF-8
-ENV LC_ALL C.UTF-8
+
+ENV HOME=/home/${REMOTE_USER}
+
+ENV LANG=C.UTF-8
+ENV LC_ALL=C.UTF-8
 
 USER ${REMOTE_USER}

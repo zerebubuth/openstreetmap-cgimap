@@ -14,6 +14,8 @@
 #include <string_view>
 
 #include <fmt/core.h>
+#include <fmt/format.h>
+
 
 /**
  * Contains support for logging.
