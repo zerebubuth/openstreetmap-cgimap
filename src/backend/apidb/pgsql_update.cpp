@@ -144,17 +144,13 @@ pgsql_update::factory::factory(const po::variables_map &opts)
     m_api_write_disabled(false),
     m_errorhandler(m_connection) {
 
+  m_prep_stmt.reserve(64);
   check_postgres_version(m_connection);
   m_connection.set_client_encoding("utf8");
 
   // set the connection to readonly transaction, if disable-api-write flag is set
   if (opts.contains("disable-api-write") != 0) {
     m_api_write_disabled = true;
-#if PQXX_VERSION_MAJOR < 7
-    m_connection.set_variable("default_transaction_read_only", "true");
-#else
-    m_connection.set_session_var("default_transaction_read_only", "true");
-#endif
   }
 }
 
@@ -166,6 +162,9 @@ pgsql_update::factory::make_data_update(Transaction_Owner_Base& to) const {
 std::unique_ptr<Transaction_Owner_Base>
 pgsql_update::factory::get_default_transaction()
 {
+  if (m_api_write_disabled)
+    return get_read_only_transaction();
+
   return std::make_unique<Transaction_Owner_ReadWrite>(std::ref(m_connection), m_prep_stmt);
 }
 

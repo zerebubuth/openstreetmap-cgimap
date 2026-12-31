@@ -26,8 +26,8 @@ bool bbox::parse(const std::string &s) {
     return false;
 
   try {
-    bbox b(std::stod(std::string{strs[1]}), std::stod(std::string{strs[0]}),
-           std::stod(std::string{strs[3]}), std::stod(std::string{strs[2]}));
+    bbox b(std::stod(strs[1]), std::stod(strs[0]),
+           std::stod(strs[3]), std::stod(strs[2]));
 
     // update the current object.
     *this = b;

@@ -64,6 +64,9 @@ struct match_and : public ops<match_and<LeftType, RightType> > {
 
   using match_type = tuple_cat_t<typename LeftType::match_type, typename RightType::match_type>;
 
+  using fragment_count = std::integral_constant<std::size_t,
+      LeftType::fragment_count::value + RightType::fragment_count::value>;
+
   match_and(const LeftType &l, const RightType &r) : lhs(l), rhs(r) {}
 
   std::pair<match_type, bool> match(part_iterator &begin, const part_iterator &end) const noexcept {
@@ -87,6 +90,7 @@ private:
 struct match_string : public ops<match_string> {
   // doesn't return anything, simply fails if the string doesn't match.
   using match_type = std::tuple<>;
+  using fragment_count = std::integral_constant<std::size_t, 1>;
 
   // implicit constructor intended, so that the use of this class is
   // hidden and easier / nicer to read.
@@ -104,6 +108,7 @@ private:
  */
 struct match_osm_id : public ops<match_osm_id> {
   using match_type = std::tuple<osm_nwr_id_t>;
+  using fragment_count = std::integral_constant<std::size_t, 1>;
   match_osm_id() = default;
   std::pair<match_type, bool> match(part_iterator &begin, const part_iterator &end) const noexcept;
 };
@@ -115,6 +120,7 @@ struct match_osm_id : public ops<match_osm_id> {
  */
 struct match_begin : public ops<match_begin> {
   using match_type = std::tuple<>;
+  using fragment_count = std::integral_constant<std::size_t, 0>; // not an actual content matcher
   match_begin() = default;
   [[nodiscard]] inline std::pair<match_type, bool> match(const part_iterator&, const part_iterator&) const noexcept{
     return {match_type(), false};

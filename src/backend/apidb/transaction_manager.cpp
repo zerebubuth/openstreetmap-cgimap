@@ -9,11 +9,12 @@
 
 #include "cgimap/backend/apidb/transaction_manager.hpp"
 
+#include <algorithm>
+#include <string>
 #include <pqxx/pqxx>
 
-
 Transaction_Owner_ReadOnly::Transaction_Owner_ReadOnly(pqxx::connection &conn,
-    std::set< std::string > &prep_stmt) :
+    std::vector<std::string_view> &prep_stmt) :
     m_txn { conn }, m_prep_stmt { prep_stmt }
 {
 }
@@ -23,13 +24,13 @@ pqxx::transaction_base& Transaction_Owner_ReadOnly::get_transaction()
   return m_txn;
 }
 
-std::set<std::string>& Transaction_Owner_ReadOnly::get_prep_stmt()
+std::vector<std::string_view>& Transaction_Owner_ReadOnly::get_prep_stmt()
 {
   return m_prep_stmt;
 }
 
 Transaction_Owner_ReadWrite::Transaction_Owner_ReadWrite(pqxx::connection &conn,
-    std::set< std::string > &prep_stmt) :
+    std::vector<std::string_view> &prep_stmt) :
     m_txn { conn }, m_prep_stmt { prep_stmt }
 {
 }
@@ -39,7 +40,7 @@ pqxx::transaction_base& Transaction_Owner_ReadWrite::get_transaction()
   return m_txn;
 }
 
-std::set<std::string>& Transaction_Owner_ReadWrite::get_prep_stmt()
+std::vector<std::string_view>& Transaction_Owner_ReadWrite::get_prep_stmt()
 {
   return m_prep_stmt;
 }
@@ -49,17 +50,21 @@ Transaction_Manager::Transaction_Manager(Transaction_Owner_Base &to) :
 {
 }
 
-void Transaction_Manager::prepare(const std::string &name,
-                                  const std::string &definition) {
-  if (!m_prep_stmt.contains(name))
+void Transaction_Manager::prepare(std::string_view name,
+                                  const char* statement) {
+  if (std::ranges::find(m_prep_stmt, name) == m_prep_stmt.end())
   {
-    m_txn.conn().prepare(name, definition);
-    m_prep_stmt.insert(name);
+    const std::string prepared_name{name};
+    m_txn.conn().prepare(prepared_name, statement);
+    m_prep_stmt.push_back(name);
   }
 }
 
-pqxx::result Transaction_Manager::exec(const std::string &query,
-                                       const std::string &) {
+pqxx::result Transaction_Manager::exec(std::string_view query) {
+#if PQXX_LIBRARY_VERSION_COMPARE(PQXX_VERSION_MAJOR, PQXX_VERSION_MINOR, PQXX_VERSION_PATCH, 7, 10, 0)
+  return m_txn.exec(std::string{query});
+#else
   return m_txn.exec(query);
+#endif
 }
 

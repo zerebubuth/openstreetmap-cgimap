@@ -48,10 +48,11 @@ std::string connect_db_str(const po::variables_map &options) {
   return ostr.str();
 }
 
+template <typename T>
 inline data_selection::visibility_t
 check_table_visibility(Transaction_Manager  &m, osm_nwr_id_t id,
-                       const std::string &prepared_name) {
-  pqxx::result res = m.exec_prepared(prepared_name, id);
+                       T prepared_name) {
+  pqxx::result res = m.exec_prepared(std::forward<T>(prepared_name), id);
 
   if (res.empty())
     return data_selection::non_exist;
@@ -482,12 +483,14 @@ int readonly_pgsql_selection::select_nodes_from_bbox(const bbox &bounds,
   m.exec("set enable_mergejoin=false");
   m.exec("set enable_hashjoin=false");
 
+  const auto scale = global_settings::get_scale();
+
   return insert_results(
       m.exec_prepared("visible_node_in_bbox", tiles,
-		      int(bounds.minlat * global_settings::get_scale()),
-		      int(bounds.maxlat * global_settings::get_scale()),
-		      int(bounds.minlon * global_settings::get_scale()),
-		      int(bounds.maxlon * global_settings::get_scale()),
+		      int(bounds.minlat * scale),
+		      int(bounds.maxlat * scale),
+		      int(bounds.minlon * scale),
+		      int(bounds.maxlon * scale),
 		      (max_nodes + 1)),
       sel_nodes);
 }
@@ -975,6 +978,8 @@ void readonly_pgsql_selection::fetch_changesets(const std::set< osm_changeset_id
 readonly_pgsql_selection::factory::factory(const po::variables_map &opts)
     : m_connection(connect_db_str(opts)),
       m_errorhandler(m_connection) {
+
+  m_prep_stmt.reserve(64);
 
   check_postgres_version(m_connection);
 

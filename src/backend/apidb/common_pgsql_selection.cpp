@@ -197,10 +197,11 @@ std::optional<T> extract_optional(const pqxx::field &f) {
   auto max_lon = extract_optional<int64_t>(row[col.max_lon_col]);
 
   if (min_lat && min_lon && max_lat && max_lon) {
-    elem.bounding_box = bbox(double(*min_lat) / global_settings::get_scale(),
-                             double(*min_lon) / global_settings::get_scale(),
-                             double(*max_lat) / global_settings::get_scale(),
-                             double(*max_lon) / global_settings::get_scale());
+    const auto scale = global_settings::get_scale();
+    elem.bounding_box = bbox(double(*min_lat) / scale,
+                             double(*min_lon) / scale,
+                             double(*max_lat) / scale,
+                             double(*max_lon) / scale);
   } else {
     elem.bounding_box = {};
   }

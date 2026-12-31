@@ -7,12 +7,12 @@
  * For a full list of authors see the git log.
  */
 
+#include <chrono>
 #include <ctime>
 #include <fstream>
-#include <iomanip>
-#include <iostream>
-#include <unistd.h>
+#include <ostream>
 #include <memory>
+#include <unistd.h>
 
 #include "cgimap/logger.hpp"
 
@@ -31,11 +31,22 @@ void initialise(const std::string &filename) {
 }
 
 void message(std::string_view m) noexcept {
+
   if (stream) {
-    time_t now = time(nullptr);
-    *stream << "[" << std::put_time( std::gmtime( &now ), "%FT%T") << " #" << pid << "] " << m
-            << std::endl;
+    const auto now = std::chrono::system_clock::now();
+    const auto t   = std::chrono::system_clock::to_time_t(now);
+
+    std::tm* tm = std::gmtime(&t);
+
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "%FT%T", tm);
+
+    *stream << fmt::format("[{} #{}] {}", buf, pid, m) << std::endl;
   }
+}
+
+bool is_active() noexcept {
+  return (!!stream);
 }
 
 }

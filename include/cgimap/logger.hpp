@@ -13,6 +13,8 @@
 #include <string>
 #include <string_view>
 
+#include <fmt/core.h>
+
 /**
  * Contains support for logging.
  */
@@ -27,6 +29,24 @@ void initialise(const std::string &filename = "");
  * Log a message.
  */
 void message(std::string_view m) noexcept;
+
+/**
+ * Logging active?
+ */
+bool is_active() noexcept;
+
+/**
+ * Log a message using fmt format
+ */
+
+template <typename... Args>
+void message(fmt::format_string<Args...> fmt_str, Args &&...args) {
+  if (!is_active())
+    return;
+
+  auto formatted = fmt::format(fmt_str, std::forward<Args>(args)...);
+  message(formatted);
+}
 }
 
 #endif /* LOGGER_HPP */

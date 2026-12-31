@@ -280,8 +280,8 @@ void osmchange_responder::write(output_formatter& fmt,
     sorter.write(fmt);
 
   } catch (const std::exception &e) {
-    logger::message(fmt::format("Caught error in osmchange_responder: {}",
-                          e.what()));
+    logger::message("Caught error in osmchange_responder: {}",
+                          e.what());
     fmt.error(e);
   }
 
