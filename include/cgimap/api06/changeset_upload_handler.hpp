@@ -22,7 +22,7 @@ namespace api06 {
 
 class changeset_upload_responder : public osm_diffresult_responder {
 public:
-  changeset_upload_responder(mime::type, data_update &, osm_changeset_id_t,
+  changeset_upload_responder(mime::type, mime::type, data_update &, osm_changeset_id_t,
                              const std::string &,
                              const RequestContext& req_ctx);
 };
@@ -41,6 +41,7 @@ public:
 
 private:
   osm_changeset_id_t id;
+  mime::type content_type{mime::type::unspecified_type};
 };
 
 } // namespace api06
