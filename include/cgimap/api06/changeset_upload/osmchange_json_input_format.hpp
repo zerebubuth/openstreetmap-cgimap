@@ -85,7 +85,7 @@ class OSMChangeJSONParserFormat {
         std::tuple{
           Member{"version", Value<std::string>{check_version_callback}},
           Member{"generator", Value<std::string>{}, Optional},
-          Member{"close-changeset", Value<bool>{close_changeset_callback}, Optional},
+          Member{"close_changeset", Value<bool>{close_changeset_callback}, Optional},
           Member{"osmChange",  Array{getElementsParser(element_parser_callback)}}
         },ObjectOptions{Reaction::Ignore}}};
   }
