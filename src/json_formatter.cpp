@@ -206,6 +206,12 @@ void json_formatter::write_relation(const element_info &elem,
   writer->end_object();
 }
 
+void json_formatter::write_changeset_id(osm_changeset_id_t changeset) {
+  writer->start_object();
+  writer->property("id", changeset);
+  writer->end_object();
+}
+
 void json_formatter::write_changeset(const changeset_info &cs,
                                      const tags_t &tags,
                                      bool include_comments,

@@ -266,6 +266,9 @@ struct output_formatter {
   virtual void write_relation(const element_info &elem,
                               const members_t &members, const tags_t &tags) = 0;
 
+  // output the ID of a newly-created changeset.
+  virtual void write_changeset_id(osm_changeset_id_t changeset) = 0;
+
   // output a single changeset.
   virtual void write_changeset(const changeset_info &elem,
                                const tags_t &tags,

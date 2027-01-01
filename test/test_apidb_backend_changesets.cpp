@@ -12,6 +12,8 @@
 #include <stdexcept>
 #include <thread>
 #include <fmt/core.h>
+#include <boost/property_tree/json_parser.hpp>
+#include <sstream>
 
 #include <sys/time.h>
 #include <cstdio>
@@ -21,6 +23,10 @@
 #include "cgimap/routes.hpp"
 #include "cgimap/process_request.hpp"
 #include "cgimap/request_context.hpp"
+#include "cgimap/json_formatter.hpp"
+#include "cgimap/json_writer.hpp"
+#include "cgimap/text_formatter.hpp"
+#include "cgimap/text_writer.hpp"
 
 #include "test_formatter.hpp"
 #include "test_database.hpp"
@@ -28,6 +34,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/matchers/catch_matchers_exception.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 #include <catch2/reporters/catch_reporter_event_listener.hpp>
 #include <catch2/reporters/catch_reporter_registrars.hpp>
 #include <catch2/catch_session.hpp>
@@ -547,6 +554,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create", "[changeset][db
 	process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
 
 	REQUIRE(req.response_status() == 200);
+	REQUIRE(req.header().str().find("Content-Type: text/plain") != std::string::npos);
 	REQUIRE(req.body().str() == "500");   // should have received changeset id 500
 
 	auto sel = tdb.get_data_selection();
@@ -591,6 +599,62 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create", "[changeset][db
 	REQUIRE(validate_cs_subscribers == 1); // found 1 matching row
     }
 
+}
+
+
+TEST_CASE("Changeset create success response format", "[changeset][create][formatter]") {
+    {
+        std::ostringstream output;
+        std::ostringstream body;
+        test_output_buffer buffer(output, body);
+        text_formatter formatter(std::make_unique<text_writer>(buffer));
+        formatter.write_changeset_id(500);
+        formatter.flush();
+        REQUIRE(body.str() == "500");
+    }
+
+    {
+        std::ostringstream output;
+        std::ostringstream body;
+        test_output_buffer buffer(output, body);
+        json_formatter formatter(std::make_unique<json_writer>(buffer));
+        formatter.write_changeset_id(500);
+        formatter.flush();
+        REQUIRE(body.str() == "{\"id\":500}");
+    }
+}
+
+
+TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_create_json", "[changeset][json][db]" ) {
+    init_changesets(tdb);
+
+    const std::string bearertoken = "Bearer 4f41f2328befed5a33bcabdf14483081c8df996cbafc41e313417776e8fafae8";
+    const std::string generator = "Test";
+
+    auto sel_factory = tdb.get_data_selection_factory();
+    auto upd_factory = tdb.get_data_update_factory();
+
+    null_rate_limiter limiter;
+    routes route;
+
+    tdb.run_sql(R"(  SELECT setval('changesets_id_seq', 500, false);  )");
+
+    test_request req;
+    req.set_header("REQUEST_METHOD", "PUT");
+    req.set_header("REQUEST_URI", "/api/0.6/changeset/create.json");
+    req.set_header("HTTP_AUTHORIZATION", bearertoken);
+    req.set_header("REMOTE_ADDR", "127.0.0.1");
+
+    req.set_payload(R"({"changeset":{"tags":{"comment":"Just adding some streetnames"}}})");
+
+    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
+
+    REQUIRE(req.response_status() == 200);
+    REQUIRE(req.header().str().find("Content-Type: application/json") != std::string::npos);
+    REQUIRE(req.body().str() == "{\"id\":500}");
+
+    auto sel = tdb.get_data_selection();
+    REQUIRE(sel->select_changesets({500}) == 1);
 }
 
 
@@ -819,6 +883,39 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_update", "[changeset][db
 	    t));
     }
 }
+
+TEST_CASE_METHOD( DatabaseTestsFixture, "test_changeset_update_json", "[changeset][json][db]" ) {
+    init_changesets(tdb);
+
+    const std::string bearertoken = "Bearer 4f41f2328befed5a33bcabdf14483081c8df996cbafc41e313417776e8fafae8";
+    const std::string generator = "Test";
+
+    auto sel_factory = tdb.get_data_selection_factory();
+    auto upd_factory = tdb.get_data_update_factory();
+
+    null_rate_limiter limiter;
+    routes route;
+
+    test_request req;
+    req.set_header("REQUEST_METHOD", "PUT");
+    req.set_header("REQUEST_URI", "/api/0.6/changeset/56.json");
+    req.set_header("HTTP_AUTHORIZATION", bearertoken);
+    req.set_header("REMOTE_ADDR", "127.0.0.1");
+    req.set_payload(R"({"changeset":{"tags":{"tag1":"json-value","tag2":"second-value"}}})");
+
+    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
+
+    REQUIRE(req.response_status() == 200);
+
+    boost::property_tree::ptree response;
+    std::istringstream body(req.body().str());
+    boost::property_tree::read_json(body, response);
+
+    REQUIRE(response.get<int64_t>("changeset.id") == 56);
+    REQUIRE(response.get<std::string>("changeset.tags.tag1") == "json-value");
+    REQUIRE(response.get<std::string>("changeset.tags.tag2") == "second-value");
+}
+
 
 TEST_CASE_METHOD( DatabaseTestsFixture, "parallel test_changeset_update", "[changeset][db]" ) {
 

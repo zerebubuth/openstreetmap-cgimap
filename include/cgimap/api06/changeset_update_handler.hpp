@@ -13,7 +13,7 @@
 #include <string>
 
 #include "cgimap/text_responder.hpp"
-#include "cgimap/osm_current_responder.hpp"
+#include "cgimap/osm_changeset_responder.hpp"
 #include "cgimap/handler.hpp"
 #include "cgimap/request.hpp"
 
@@ -28,7 +28,7 @@ public:
                              const RequestContext& req_ctx);
 };
 
-class changeset_update_sel_responder : public osm_current_responder {
+class changeset_update_sel_responder : public osm_changeset_responder {
 public:
   changeset_update_sel_responder(mime::type,
                                  data_selection & sel,

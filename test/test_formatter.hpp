@@ -87,6 +87,7 @@ struct test_formatter : public output_formatter {
   std::vector<node_t> m_nodes;
   std::vector<way_t> m_ways;
   std::vector<relation_t> m_relations;
+  osm_changeset_id_t m_created_changeset{0};
 
   ~test_formatter() override = default;
   [[nodiscard]] mime::type mime_type() const override;
@@ -107,6 +108,7 @@ struct test_formatter : public output_formatter {
                  const tags_t &tags) override;
   void write_relation(const element_info &elem,
                       const members_t &members, const tags_t &tags) override;
+  void write_changeset_id(osm_changeset_id_t changeset) override;
   void write_changeset(const changeset_info &elem, const tags_t &tags,
                        bool include_comments, const comments_t &comments,
                        const std::chrono::system_clock::time_point &time) override;

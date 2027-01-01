@@ -7,8 +7,8 @@
  * For a full list of authors see the git log.
  */
 
-#ifndef CHANGESET_INPUT_FORMAT_HPP
-#define CHANGESET_INPUT_FORMAT_HPP
+#ifndef CHANGESET_XML_INPUT_FORMAT_HPP
+#define CHANGESET_XML_INPUT_FORMAT_HPP
 
 #include "cgimap/util.hpp"
 #include "cgimap/api06/changeset_upload/osmobject.hpp"
@@ -204,4 +204,4 @@ namespace api06 {
 
 } // namespace api06
 
-#endif // CHANGESET_INPUT_FORMAT_HPP
+#endif // CHANGESET_XML_INPUT_FORMAT_HPP
