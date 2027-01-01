@@ -146,7 +146,7 @@ TEST_CASE("Close changeset", "[osmchange][json]") {
       R"(
       {
         "version": "0.6",
-        "close-changeset": true,
+        "close_changeset": true,
         "osmChange": [
           {
             "type": "node",

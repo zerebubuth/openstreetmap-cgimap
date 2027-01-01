@@ -2119,7 +2119,7 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_message", "[changeset][u
       {
         "version": "0.6",
         "generator": "iD",
-        "close-changeset": true,
+        "close_changeset": true,
         "osmChange": [
           {
             "type": "node",
