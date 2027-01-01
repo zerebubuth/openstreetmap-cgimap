@@ -2816,6 +2816,32 @@ TEST_CASE_METHOD( DatabaseTestsFixture, "test_osmchange_end_to_end", "[changeset
     }
   }
 
+  SECTION("JSON upload with Content-Type and no URL suffix")
+  {
+    req.set_header("REQUEST_URI", "/api/0.6/changeset/1/upload");
+    req.set_header("CONTENT_TYPE", "application/json; charset=utf-8");
+    req.set_payload(R"({
+      "version": "0.6",
+      "generator": "demo",
+      "osmChange": [
+        {
+          "type": "node",
+          "visible": true,
+          "version": 0,
+          "id": -1,
+          "lat": 42,
+          "lon": 13,
+          "changeset": 1
+        }
+      ]
+    })");
+
+    process_request(req, limiter, generator, route, *sel_factory, upd_factory.get());
+
+    CAPTURE(req.body().str());
+    REQUIRE(req.response_status() == 200);
+  }
+
   SECTION("Compressed upload deflate, with auto closing of changeset")
   {
     std::string payload = R"(<?xml version="1.0" encoding="UTF-8"?>

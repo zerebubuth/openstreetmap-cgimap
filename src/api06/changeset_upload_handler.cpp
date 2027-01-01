@@ -30,6 +30,7 @@
 namespace api06 {
 
 changeset_upload_responder::changeset_upload_responder(mime::type mt,
+                                                       mime::type content_type,
                                                        data_update& upd,
                                                        osm_changeset_id_t changeset,
                                                        const std::string &payload,
@@ -52,12 +53,13 @@ changeset_upload_responder::changeset_upload_responder(mime::type mt,
 
   OSMChange_Handler handler(*node_updater, *way_updater, *relation_updater, changeset);
 
-  // TODO: check HTTP Accept header
-  if (mt != mime::type::application_json) {
-    OSMChangeXMLParser(handler).process_message(payload);
+  // The URL suffix takes precedence. For an unsuffixed URL, use Content-Type.
+  if (mt == mime::type::application_json ||
+      (mt == mime::type::unspecified_type && content_type == mime::type::application_json)) {
+    OSMChangeJSONParser(handler).process_message(payload);
   }
   else {
-    OSMChangeJSONParser(handler).process_message(payload);
+    OSMChangeXMLParser(handler).process_message(payload);
   }
 
   // store diffresult for output handling in class osm_diffresult_responder
@@ -107,11 +109,19 @@ changeset_upload_responder::changeset_upload_responder(mime::type mt,
   upd.commit();
 }
 
-changeset_upload_handler::changeset_upload_handler(const request &,
+changeset_upload_handler::changeset_upload_handler(const request &req,
                                                    osm_changeset_id_t id)
     : payload_enabled_handler(mime::type::unspecified_type,
                               http::method::POST | http::method::OPTIONS),
-      id(id) {}
+      id(id) {
+  const char *content_type_header = req.get_param("CONTENT_TYPE");
+  if (content_type_header != nullptr) {
+    const auto media_types = split_trim(std::string_view(content_type_header), ';');
+    if (!media_types.empty()) {
+      content_type = mime::parse_from(media_types.front());
+    }
+  }
+}
 
 std::string changeset_upload_handler::log_name() const {
   return (fmt::format("changeset/upload {:d}", id));
@@ -125,7 +135,7 @@ responder_ptr_t changeset_upload_handler::responder(data_selection &) const {
 responder_ptr_t changeset_upload_handler::responder(data_update & upd,
                                                     const std::string &payload,
                                                     const RequestContext& req_ctx) const {
-  return std::make_unique<changeset_upload_responder>(mime_type, upd, id, payload, req_ctx);
+  return std::make_unique<changeset_upload_responder>(mime_type, content_type, upd, id, payload, req_ctx);
 }
 
 bool changeset_upload_handler::requires_selection_after_update() const {
